@@ -406,13 +406,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     func buildStatusItem() {
         let s = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let b = s.button {
-            let img = NSImage(systemSymbolName: "pause.circle", accessibilityDescription: "Pause")
-            img?.isTemplate = true
+            // Brand menu-bar mark: two rounded bars, drawn as a template image.
+            let img = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { rect in
+                NSColor.black.setFill()
+                NSBezierPath(roundedRect: NSRect(x: 5, y: 3.5, width: 3, height: 11), xRadius: 1.5, yRadius: 1.5).fill()
+                NSBezierPath(roundedRect: NSRect(x: 10, y: 3.5, width: 3, height: 11), xRadius: 1.5, yRadius: 1.5).fill()
+                let ring = NSBezierPath(roundedRect: rect.insetBy(dx: 1, dy: 1), xRadius: 4.5, yRadius: 4.5)
+                ring.lineWidth = 1.2
+                NSColor.black.setStroke()
+                ring.stroke()
+                return true
+            }
+            img.isTemplate = true
+            img.accessibilityDescription = "Pause"
             b.image = img
         }
         let m = NSMenu()
         let ver = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
-        let v = NSMenuItem(title: "Pause \(ver)", action: nil, keyEquivalent: "")
+        let v = NSMenuItem(title: "Pause \(ver) · Ride out the urge.", action: nil, keyEquivalent: "")
         v.isEnabled = false
         m.addItem(v)
         let line = NSMenuItem(title: diag, action: nil, keyEquivalent: "")
@@ -420,8 +431,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         statusLine = line
         m.addItem(line)
         m.addItem(.separator())
-        m.addItem(item("Open Pause", #selector(openHome), ""))
-        m.addItem(item("Practice a pause", #selector(practice), ""))
+        m.addItem(item("I feel an urge — pause me now", #selector(practice), ""))
+        m.addItem(.separator())
+        m.addItem(item("Open Pause…", #selector(openHome), "o"))
+        m.addItem(item("Watch list…", #selector(openWatchList), "l"))
+        m.addItem(item("Settings…", #selector(openSettings), ","))
         m.addItem(.separator())
         let login = item("Start Pause at login", #selector(toggleLogin(_:)), "")
         login.state = loginEnabled() ? .on : .off
@@ -464,6 +478,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     }
 
     @objc func openHome() { showHome() }
+
+    @objc func openWatchList() { showHome(section: "watch") }
+
+    @objc func openSettings() { showHome(section: "settings") }
 
     @objc func practice() { showOverlay(target: "", hit: "Practice run") }
 
@@ -528,14 +546,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
     // MARK: home window
 
-    func showHome() {
+    func showHome(section: String = "") {
         if let ap = Core.activePause(Store.shared.parsed, nowMs()) {
             showOverlay(target: ap["target"] as? String ?? "", hit: ap["hit"] as? String ?? "")
             return
         }
         if homeWindow == nil {
             let w = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 560, height: 820),
+                contentRect: NSRect(x: 0, y: 0, width: 1100, height: 820),
                 styleMask: [.titled, .closable, .miniaturizable, .resizable],
                 backing: .buffered, defer: false)
             w.title = "Pause"
@@ -548,10 +566,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             w.contentView = wv
             homeWindow = w
             homeWeb = wv
-            load(wv, query: "")
+            load(wv, query: section.isEmpty ? "" : "section=\(section)")
         } else if let wv = homeWeb {
             // refresh protection status + state
-            load(wv, query: "")
+            load(wv, query: section.isEmpty ? "" : "section=\(section)")
         }
         NSApp.activate(ignoringOtherApps: true)
         homeWindow?.makeKeyAndOrderFront(nil)

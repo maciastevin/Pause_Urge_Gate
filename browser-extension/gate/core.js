@@ -36,6 +36,7 @@
         escalationEnabled: true,
         emergencyExitUrl: "https://www.google.com",
         strictLock: false,
+        appearance: "auto",
       },
       watch: DEFAULT_WATCH.slice(),
       watchApps: DEFAULT_WATCH_APPS.map((a) => Object.assign({}, a)),

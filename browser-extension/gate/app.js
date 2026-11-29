@@ -64,30 +64,61 @@
     };
   })();
 
+
   /* --------------------------------- data --------------------------------- */
 
   const AFFIRMATIONS = [
+    "This feeling is loud, but it is not in charge. I can wait it out.",
     "I am stronger than this urge. It will pass, and I will still be proud tomorrow.",
     "I choose the life I actually want, not the five minutes I would regret.",
     "This feeling is temporary. My goals are not.",
-    "I don't need this. I need air, time, and a clear head.",
     "Every urge I ride out makes the next one weaker.",
-    "I am the kind of person who keeps promises to himself.",
+    "I am the kind of person who keeps promises to myself.",
   ];
   const CAT_LINES = [
+    ["🐈", "Cats can rotate their ears 180 degrees. Use yours to listen to literally anything else for the next few minutes."],
     ["🐱", "This cat just tried to fit in a box half its size for 20 minutes. It also had a plan it didn't think through."],
     ["😹", "A group of cats is called a clowder. A group of bad decisions is called 'just one quick look.'"],
     ["🐾", "Cats sleep 70% of their lives. Even they pace themselves better than an urge does."],
-    ["🙀", "This cat knocked a cup off a table while maintaining eye contact. Zero shame. Be the cat: walk away like you meant it."],
-    ["😼", "A cat's brain is 90% similar to a human's. The other 10% is pure confidence you don't need that tab open."],
-    ["🐈", "Cats can rotate their ears 180 degrees. Use yours to listen to literally anything else for the next few minutes."],
+    ["🙀", "This cat knocked a cup off a table while keeping eye contact. Zero shame. Be the cat: walk away like you meant it."],
+    ["😼", "A cat's brain is 90% similar to yours. The other 10% is pure confidence you don't need that tab open."],
   ];
   const PATHS = {
-    breathe: { label: "Breathe", emoji: "🌬️", blurb: "Slow your nervous system down" },
-    affirmation: { label: "Affirmation", emoji: "🎙️", blurb: "Say it out loud — for real" },
+    breathe: { label: "Breathe", emoji: "🌬️", blurb: "Slow everything down" },
+    affirmation: { label: "Affirmation", emoji: "🎙️", blurb: "Say it out loud" },
     challenge: { label: "Challenge", emoji: "🧠", blurb: "Math that fights back" },
-    cats: { label: "Funny cats", emoji: "🐱", blurb: "Emergency joy, deployed" },
+    cats: { label: "Funny cats", emoji: "🐱", blurb: "Emergency joy" },
   };
+  const PATH_KEYS = ["breathe", "affirmation", "challenge", "cats"];
+
+  const ICON = {
+    back: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>',
+    lock: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
+    eye: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+    mic: '<svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>',
+  };
+
+  const CAT_SVG = `<svg viewBox="0 0 320 250" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Cartoon orange cat wearing headphones, bopping to music among stars and a planet">
+<ellipse cx="60" cy="40" rx="60" ry="16" fill="#f3b6d6" opacity=".45"/><ellipse cx="260" cy="60" rx="70" ry="18" fill="#ffd2b8" opacity=".4"/>
+<ellipse cx="40" cy="230" rx="90" ry="30" fill="#d9c9ff" opacity=".5"/><ellipse cx="280" cy="225" rx="90" ry="34" fill="#bfeedd" opacity=".55"/>
+<circle cx="40" cy="90" r="2" fill="#fff"/><circle cx="230" cy="30" r="2" fill="#fff"/><circle cx="300" cy="120" r="2" fill="#fff"/><circle cx="30" cy="160" r="1.6" fill="#fff"/><circle cx="200" cy="215" r="1.6" fill="#fff"/>
+<path d="M60 112l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#fff"/><path d="M262 140l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#fff"/>
+<circle cx="268" cy="78" r="15" fill="#ffd27a"/><ellipse cx="268" cy="78" rx="28" ry="7" fill="none" stroke="#fff3d6" stroke-width="3" transform="rotate(-12 268 78)"/>
+<path d="M92 72v20a5 5 0 1 1-3-4.6V72z" fill="#fff"/><path d="M218 78v18a5 5 0 1 1-3-4.6V82l14-4v14a5 5 0 1 1-3-4.6V74z" fill="#fff"/>
+<g class="bop">
+<path d="M196 172q30-10 22-40" stroke="#f4a261" stroke-width="16" fill="none" stroke-linecap="round"/>
+<ellipse cx="150" cy="190" rx="56" ry="44" fill="#f4a261"/>
+<ellipse cx="128" cy="232" rx="14" ry="8" fill="#ffd2a6"/><ellipse cx="172" cy="232" rx="14" ry="8" fill="#ffd2a6"/>
+<path d="M112 98l-6-34 30 20z" fill="#f4a261"/><path d="M188 98l6-34-30 20z" fill="#f4a261"/><path d="M114 92l-3-20 16 12z" fill="#ffb3c7"/><path d="M186 92l3-20-16 12z" fill="#ffb3c7"/>
+<ellipse cx="150" cy="128" rx="54" ry="46" fill="#f7ac6b"/>
+<path d="M136 90q4 10 0 18M150 86q4 10 0 18M164 90q4 10 0 18" stroke="#e08a45" stroke-width="4" fill="none" stroke-linecap="round"/>
+<path d="M98 128q0-62 52-62t52 62" stroke="#2b2650" stroke-width="7" fill="none"/>
+<rect x="88" y="116" width="18" height="30" rx="9" fill="#2b2650"/><rect x="194" y="116" width="18" height="30" rx="9" fill="#2b2650"/><rect x="92" y="120" width="8" height="22" rx="4" fill="#5ed3b3"/><rect x="200" y="120" width="8" height="22" rx="4" fill="#5ed3b3"/>
+<path d="M124 128q8-9 16 0M160 128q8-9 16 0" stroke="#221d33" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+<path d="M146 140l4 4 4-4z" fill="#e5737f"/><path d="M150 144q-6 8-12 3M150 144q6 8 12 3" stroke="#221d33" stroke-width="3" fill="none" stroke-linecap="round"/>
+<circle cx="122" cy="146" r="6" fill="#ff9aa8" opacity=".55"/><circle cx="178" cy="146" r="6" fill="#ff9aa8" opacity=".55"/>
+<path d="M112 144l-22-2M112 150l-20 6M188 144l22-2M188 150l20 6" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+</g></svg>`;
 
   /* -------------------------------- helpers ------------------------------- */
 
@@ -99,9 +130,12 @@
     if (m < 60) return m + " min ago";
     const h = Math.round(m / 60);
     if (h < 24) return h + " h ago";
-    return new Date(t).toLocaleDateString();
+    const d = new Date(t);
+    const y = new Date(); y.setDate(y.getDate() - 1);
+    if (d.toDateString() === y.toDateString()) return "Yesterday";
+    return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
   };
-  const norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(Boolean);
+  const norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9' ]/g, " ").replace(/'/g, "").split(/\s+/).filter(Boolean);
   const wordMatch = (target, said) => {
     const t = norm(target);
     const s = new Set(norm(said));
@@ -109,6 +143,12 @@
   };
   const params = new URLSearchParams(location.search);
   const isApp = (hit) => String(hit || "").indexOf("app:") === 0;
+  const isPractice = (hit) => hit === "Practice run";
+  const mark = (size) => `<div class="mark ${size || ""}" aria-hidden="true"><i></i><i></i></div>`;
+  const plural = (n, one, many) => n + " " + (n === 1 ? one : many);
+  const isWide = () => window.matchMedia("(min-width: 900px)").matches;
+  const confetti = () => ["#7c6ff0", "#ffb38a", "#5ed3b3", "#f06fa8", "#ffd166"].map((c, i) => `<span class="confetti" style="left:${12 + i * 18}%;background:${c};animation-delay:${i * 80}ms"></span>`).join("");
+
   function targetName(ap) {
     if (isApp(ap.hit)) {
       const pkg = ap.hit.slice(4);
@@ -117,12 +157,38 @@
     }
     return C.parseUrl(ap.target).host || ap.hit;
   }
+  /** Short context for the desktop chip: "Vivaldi · reddit.com", "Search", "X". */
+  function contextLabel(ap) {
+    if (!ap || isPractice(ap.hit)) return "Practice run";
+    if (isApp(ap.hit)) return targetName(ap);
+    if (ap.target && !C.match(ap.target, state.watch) && C.searchTerms(ap.target)) return "A search";
+    if (!ap.target) return "A search";
+    return C.parseUrl(ap.target).host || "Watched site";
+  }
+  function sessionKind(s) {
+    if (isPractice(s.trigger)) return "Practice";
+    if (isApp(s.trigger)) return "Watched app";
+    return "Watched site";
+  }
+
+  /* -------------------------------- theme --------------------------------- */
+
+  const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+  function applyTheme() {
+    const pref = state.settings.appearance || "auto";
+    const dark = pref === "dark" || (pref === "auto" && darkQuery.matches);
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", dark ? "#2c2468" : "#b3a6ff");
+  }
+  try { darkQuery.addEventListener("change", applyTheme); } catch (e) { /* old webviews */ }
 
   /* --------------------------------- state -------------------------------- */
 
   let state = C.defaults();
-  let view = "home"; // home | pause | exited
+  let view = "home"; // home | pause | done | exited
   let ui = {}; // per-view transient UI state
+  let homeUi = { showWatch: false, section: "home" };
   let tick = null;
 
   async function persist() { await Platform.save(state); }
@@ -130,127 +196,224 @@
   async function boot() {
     const loaded = await Platform.load();
     state = C.normalize(loaded);
+    applyTheme();
     if (!loaded) await persist();
     if (params.get("mode") === "pause") {
       await beginPause(params.get("target") || "", params.get("hit") || "");
     } else if (Platform.kind !== "mac" && state.activePause && state.activePause.endsAt > Date.now()) {
-      // A pause is still running — you don't get to skip it by opening home.
+      // A pause is still running — opening home doesn't skip it.
       await beginPause(state.activePause.target, state.activePause.hit);
     } else {
+      const sec = params.get("section");
+      if (sec) { homeUi.section = sec; if (sec === "watch") homeUi.showWatch = true; }
       renderHome();
+      if (sec) { const t = document.getElementById(sec); if (t) t.scrollIntoView({ block: "start" }); }
     }
     if (Platform.onChange) Platform.onChange(async () => {
       if (view === "pause") return;
       state = C.normalize(await Platform.load());
+      applyTheme();
       if (view === "home") renderHome();
     });
     document.addEventListener("visibilitychange", () => { if (!document.hidden && view === "home") renderHome(); });
+    let wasWide = isWide();
+    window.addEventListener("resize", () => {
+      const w = isWide();
+      if (w === wasWide) return;
+      wasWide = w;
+      if (view === "home") renderHome();
+      else if (view === "pause" && !ui.path) renderPause();
+    });
   }
 
   /* ---------------------------------- home --------------------------------- */
 
+  function protectionInfo() {
+    if (Platform.kind === "android") {
+      const on = Platform.protectionOn();
+      const apps = state.watchApps.length;
+      return on
+        ? { on: true, title: "Protection is on", sub: `Watching 9 browsers${apps ? " and " + plural(apps, "app", "apps") : ""}.` }
+        : { on: false, title: "Protection is off", sub: "Turn on Pause in Accessibility so it can step in. It only reads the address bar and search boxes; nothing leaves your phone.", action: "protect", actionLabel: "Turn on protection" };
+    }
+    if (Platform.kind === "mac") {
+      const on = Platform.protectionOn();
+      return on
+        ? { on: true, title: "Protection is on", sub: "Safari, Chrome, Arc, Vivaldi, Edge, Brave, Opera." }
+        : { on: false, title: "A browser said no", sub: "Open Automation settings, find Pause, and switch each browser on.", action: "protect", actionLabel: "Open Automation settings" };
+    }
+    if (Platform.kind === "extension") {
+      return { on: true, title: "Protection is on", sub: "Watching this browser. Allow it in Incognito from your extensions page to cover private windows." };
+    }
+    return { on: false, title: "Preview mode", sub: "This is the web preview. Install the Mac app, browser extension or Android app for real protection." };
+  }
+
+  function protectionCard(compact) {
+    const p = protectionInfo();
+    return `<section class="glass card ${compact ? "" : ""}" style="display:flex;gap:12px;align-items:flex-start">
+      <span class="status-dot ${p.on ? "" : "off"}"></span>
+      <div class="col grow"><span class="h2">${esc(p.title)}</span><span class="sub">${esc(p.sub)}</span>
+      ${p.action ? `<div class="mt"><button class="btn primary sm" data-act="${p.action}">${esc(p.actionLabel)}</button></div>` : ""}</div>
+    </section>`;
+  }
+
+  function statsNumbers() {
+    const st = C.stats(state);
+    return { total: st.total, ridden: st.ridden, streak: plural(st.streak, "day", "days") };
+  }
+
+  function fallNote() {
+    const e = C.escalation(state);
+    return e.level > 0
+      ? `<span class="chip-note warm">Next pause: ${e.minutes} min (${e.multiplier}×). It resets after 30 quiet minutes.</span>`
+      : "";
+  }
+
+  function watchCard() {
+    const n = state.watch.length;
+    const apps = Platform.listApps ? state.watchApps.length : 0;
+    const summary = `${plural(n, "site & word", "sites & words")}${apps ? " · " + plural(apps, "app", "apps") : ""} · ${homeUi.showWatch ? "showing" : "hidden"}`;
+    let body = "";
+    if (homeUi.showWatch) {
+      body = `
+        <form class="row" data-form="watch">
+          <input class="field grow" name="entry" placeholder="Add a site or word…" autocomplete="off" autocapitalize="off" aria-label="Add a site or word" />
+          <button class="btn primary sm">Add</button>
+        </form>
+        <div class="chips">${state.watch.map((w, i) => `<span class="chip">${esc(w)}<button aria-label="Remove ${esc(w)}" data-act="unwatch" data-i="${i}">×</button></span>`).join("") || `<span class="small">Nothing on the list yet.</span>`}</div>
+        ${Platform.listApps ? `
+        <div class="h2 mt">Watched apps</div>
+        <form class="row" data-form="app">
+          <select class="field grow" name="pkg" aria-label="Choose an app"><option value="">Choose an app…</option>${Platform.listApps().filter((a) => !state.watchApps.some((w) => w.pkg === a.pkg)).map((a) => `<option value="${esc(a.pkg)}">${esc(a.label)}</option>`).join("")}</select>
+          <button class="btn primary sm">Add</button>
+        </form>
+        <div class="chips">${state.watchApps.map((a, i) => `<span class="chip">${esc(a.label)}<button aria-label="Remove ${esc(a.label)}" data-act="unwatchapp" data-i="${i}">×</button></span>`).join("") || `<span class="small">No apps on the list.</span>`}</div>` : ""}`;
+    }
+    return `<section class="glass card" id="watch" style="display:flex;flex-direction:column;gap:12px">
+      <div class="between">
+        <div class="col"><span class="h2">Watch list</span><span class="sub">${esc(summary)}</span></div>
+        <button class="btn soft sm" data-act="togglewatch" aria-expanded="${homeUi.showWatch}">${ICON.eye}${homeUi.showWatch ? "Hide" : "Show"}</button>
+      </div>
+      ${body}
+      <span class="small">${homeUi.showWatch ? "Single words match any address or search. Searches about quitting or recovery are never paused." : "Kept hidden so a glance at your screen stays private."}</span>
+    </section>`;
+  }
+
+  function recentCard() {
+    const recent = state.sessions.slice().reverse().slice(0, 6);
+    return `<section class="glass card" id="recent" style="display:flex;flex-direction:column">
+      <span class="h2" style="padding-bottom:6px">Recent pauses</span>
+      ${recent.length ? recent.map((r) => `<div class="list-row"><span>${esc(sessionKind(r))} <span class="sub">· ${esc(ago(r.at))}</span></span>${r.completed ? `<span class="tag ok">rode it out</span>` : r.endedAt ? `<span class="tag no">exited</span>` : `<span class="tag no">in progress</span>`}</div>`).join("") : `<span class="sub">No pauses yet. When one happens, it shows up here.</span>`}
+    </section>`;
+  }
+
+  function settingsCard() {
+    const s = state.settings;
+    const ap = s.appearance || "auto";
+    const fill = ((C.clamp(s.pauseMinutes, 1, 15) - 1) / 14) * 100;
+    return `<section class="glass card" id="settings" style="display:flex;flex-direction:column;gap:14px;padding:20px">
+      <span class="h2" style="font-size:18px">Settings</span>
+      <div class="setting first stack">
+        <div class="between"><label class="t" for="pm">Pause length</label><span class="t num" style="color:var(--link);font-weight:700"><span id="pmv">${s.pauseMinutes}</span> min</span></div>
+        <input id="pm" class="slider" type="range" min="1" max="15" step="1" value="${s.pauseMinutes}" data-set="pauseMinutes" style="--fill:${fill}%" />
+      </div>
+      <div class="setting">
+        <div class="col"><span class="t">Fall timer</span><span class="sub">Back within 30 min doubles the next pause (max 60)</span></div>
+        <input class="switch" type="checkbox" role="switch" aria-label="Fall timer" ${s.escalationEnabled ? "checked" : ""} data-set="escalationEnabled" />
+      </div>
+      ${Platform.openPinning ? `<div class="setting">
+        <div class="col"><span class="t">Strict lock</span><span class="sub">Pins the pause so Back, Home and Recents do nothing until it ends. Turn on App pinning in your phone's security settings first. <button class="linkish" style="padding:0" data-act="pinning">Open security settings</button></span></div>
+        <input class="switch" type="checkbox" role="switch" aria-label="Strict lock" ${s.strictLock ? "checked" : ""} data-set="strictLock" />
+      </div>` : ""}
+      <div class="setting">
+        <div class="col"><span class="t">Appearance</span><span class="sub">Auto follows your system</span></div>
+        <div class="seg" role="radiogroup" aria-label="Appearance">
+          ${["auto", "light", "dark"].map((k) => `<button role="radio" aria-checked="${ap === k}" data-act="appearance" data-v="${k}">${k[0].toUpperCase() + k.slice(1)}</button>`).join("")}
+        </div>
+      </div>
+      <div class="setting stack">
+        <label class="t" for="ca">Your own affirmation</label>
+        <textarea id="ca" class="field" maxlength="300" placeholder="Something you'd want to hear in the moment…" data-set="customAffirmation">${esc(s.customAffirmation)}</textarea>
+      </div>
+      <div class="setting stack">
+        <label class="t" for="eu">Emergency exit goes to</label>
+        <input id="eu" class="field" value="${esc(s.emergencyExitUrl)}" data-set="emergencyExitUrl" inputmode="url" autocapitalize="off" />
+        <div class="row">
+          <button class="btn ghost sm" data-act="exitpreset" data-url="https://www.google.com">Google</button>
+          <button class="btn ghost sm" data-act="exitpreset" data-url="https://en.wikipedia.org/wiki/Special:Random">Random Wikipedia</button>
+        </div>
+      </div>
+    </section>`;
+  }
+
+  function exitBlock() {
+    return `<div class="foot" style="padding-top:12px">
+      <button class="btn exit lg block" data-act="emergency-home"><span aria-hidden="true">🚨</span>Emergency exit</button>
+      <p class="caption">Takes you straight to your safe page.</p>
+    </div>`;
+  }
+
+  function greeting() {
+    const h = new Date().getHours();
+    return h < 5 ? "Up late" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+  }
+
   function renderHome() {
     view = "home";
     clearInterval(tick);
+    stopActivity();
     Platform.setLocked(false);
-    const st = C.stats(state);
-    const e = C.escalation(state);
-    const s = state.settings;
-    let protection;
-    if (Platform.kind === "android") {
-      const on = Platform.protectionOn();
-      protection = on
-        ? `<div class="status"><span class="dot"></span><div><b>Protection is on</b><p class="small dim" style="margin:2px 0 0">Pause is watching Chrome, Samsung Internet, Firefox, Brave, Edge, Opera and DuckDuckGo for your watch list.</p></div></div>`
-        : `<div class="status off"><span class="dot"></span><div class="grow"><b>Protection is off</b><p class="small dim" style="margin:2px 0 8px">Turn on Pause in Accessibility settings so it can catch watched sites in your browser. Pause only reads the address bar; nothing leaves your phone.</p><button class="btn primary sm" data-act="protect">Turn on protection</button></div></div>`;
-    } else if (Platform.kind === "mac") {
-      const on = Platform.protectionOn();
-      protection = on
-        ? `<div class="status"><span class="dot"></span><div><b>Pause is watching your browsers</b><p class="small dim" style="margin:2px 0 0">Safari, Chrome, Arc, Brave, Edge, Vivaldi and Opera. The first time you use each one, macOS asks to let Pause control it — click <b>Allow</b>. Pause lives in your menu bar.</p></div></div>`
-        : `<div class="status off"><span class="dot"></span><div class="grow"><b>A browser blocked Pause</b><p class="small dim" style="margin:2px 0 8px">Open Automation settings, find Pause, and switch on each browser.</p><button class="btn primary sm" data-act="protect">Open Automation settings</button></div></div>`;
-    } else if (Platform.kind === "extension") {
-      protection = `<div class="status"><span class="dot"></span><div><b>Watching this browser</b><p class="small dim" style="margin:2px 0 0">Watched sites open the pause instead. To cover private windows, turn on “Allow in Incognito” for Pause in your extensions page.</p></div></div>`;
-    } else {
-      protection = `<div class="status off"><span class="dot"></span><div><b>Preview mode</b><p class="small dim" style="margin:2px 0 0">This is the plain web version — install the browser extension or the Android app for real blocking.</p></div></div>`;
-    }
-    const recent = state.sessions.slice().reverse().slice(0, 8);
-    $app.innerHTML = `
-      <header class="brand">
-        <img src="icon.svg" alt="" />
-        <div><h1>Pause</h1><p>Ride out the urge. It always passes.</p></div>
-      </header>
-
-      <section class="card">${protection}</section>
-
-      <section class="card">
-        <div class="stats">
-          <div class="stat"><b>${st.streak}</b><span>day streak</span></div>
-          <div class="stat"><b>${st.ridden}</b><span>urges ridden out</span></div>
-          <div class="stat"><b>${st.total}</b><span>pauses</span></div>
-        </div>
-        ${e.level > 0
-          ? `<p class="warn mt">⚡ Fall timer is up: your next pause is <b>${e.minutes} min</b> (${e.multiplier}×) because you came back within 30 minutes. It resets after 30 quiet minutes.</p>`
-          : `<p class="small dim mt" style="margin-bottom:0">Next pause: <b>${e.minutes} min</b>. Come back within 30 minutes of a pause and the next one doubles.</p>`}
-        <button class="btn primary block mt" data-act="practice">Practice a pause</button>
-      </section>
-
-      <section class="card">
-        <h3>Watch list</h3>
-        <p class="small dim" style="margin:0">Sites (<i>site.com</i>) block that site. Single words (<i>nsfw</i>) block any address or search containing them. Searches about quitting or recovery are never blocked.</p>
-        <form class="row mt" data-form="watch">
-          <input class="field grow" name="entry" placeholder="Add a site or keyword…" autocomplete="off" autocapitalize="off" />
-          <button class="btn primary">Add</button>
-        </form>
-        <div class="chips">${state.watch.map((w, i) => `<span class="chip">${esc(w)}<button aria-label="Remove ${esc(w)}" data-act="unwatch" data-i="${i}">×</button></span>`).join("") || `<span class="small dim">Nothing on the list yet.</span>`}</div>
-      </section>
-
-      ${Platform.listApps ? `<section class="card">
-        <h3>Watched apps</h3>
-        <p class="small dim" style="margin:0">Opening one of these starts a pause, just like a watched site.</p>
-        <form class="row mt" data-form="app">
-          <select class="field grow" name="pkg"><option value="">Choose an app…</option>${Platform.listApps().filter((a) => !state.watchApps.some((w) => w.pkg === a.pkg)).map((a) => `<option value="${esc(a.pkg)}">${esc(a.label)}</option>`).join("")}</select>
-          <button class="btn primary">Add</button>
-        </form>
-        <div class="chips">${state.watchApps.map((a, i) => `<span class="chip">${esc(a.label)}<button aria-label="Remove ${esc(a.label)}" data-act="unwatchapp" data-i="${i}">×</button></span>`).join("") || `<span class="small dim">No apps on the list.</span>`}</div>
-      </section>` : ""}
-
-      <section class="card">
-        <h3>Settings</h3>
-        <div class="setting">
-          <label for="pm">Pause length: <span id="pmv">${s.pauseMinutes}</span> min</label>
-          <input id="pm" type="range" min="1" max="15" step="1" value="${s.pauseMinutes}" data-set="pauseMinutes" />
-        </div>
-        <div class="setting">
-          <label class="toggle"><span><b style="font-size:14px">Fall timer</b><br><span class="small dim">Coming back within 30 min doubles the next pause (5 → 10 → 20, max 60).</span></span>
-          <input type="checkbox" ${s.escalationEnabled ? "checked" : ""} data-set="escalationEnabled" /></label>
-        </div>
-        ${Platform.openPinning ? `<div class="setting">
-          <label class="toggle"><span><b style="font-size:14px">Strict lock</b><br><span class="small dim">Pins the pause so Back, Home and Recent apps do nothing until the timer ends. Turn on <b>App pinning</b> in your phone's security settings first.</span></span>
-          <input type="checkbox" ${s.strictLock ? "checked" : ""} data-set="strictLock" /></label>
-          <button class="btn sm mt" data-act="pinning">Open security settings</button>
-        </div>` : ""}
-        <div class="setting">
-          <label for="ca">Your own affirmation</label>
-          <textarea id="ca" class="field" maxlength="300" placeholder="Write something you'd want to hear in the moment…" data-set="customAffirmation">${esc(s.customAffirmation)}</textarea>
-        </div>
-        <div class="setting">
-          <label for="eu">Emergency exit goes to</label>
-          <input id="eu" class="field" value="${esc(s.emergencyExitUrl)}" data-set="emergencyExitUrl" inputmode="url" autocapitalize="off" />
-          <div class="row wrap mt">
-            <button class="btn sm" data-act="exitpreset" data-url="https://www.google.com">Google</button>
-            <button class="btn sm" data-act="exitpreset" data-url="https://en.wikipedia.org/wiki/Special:Random">Random Wikipedia</button>
+    applyTheme();
+    const n = statsNumbers();
+    if (isWide()) {
+      const nav = [["home", "Home"], ["watch", "Watch list"], ["settings", "Settings"], ["recent", "Recent pauses"]];
+      const p = protectionInfo();
+      $app.innerHTML = `<div class="desk">
+        <nav class="glass desk-nav" aria-label="Pause">
+          <div class="row" style="padding:0 8px 14px;gap:10px">${mark("md")}<span style="font-size:22px;font-weight:700;letter-spacing:-0.6px">Pause</span></div>
+          ${nav.map(([k, t]) => `<a href="#${k}" class="${homeUi.section === k ? "on" : ""}" data-act="nav" data-k="${k}">${t}</a>`).join("")}
+          <div class="tile" style="margin-top:18px;display:flex;gap:10px;align-items:flex-start;padding:12px">
+            <span class="status-dot ${p.on ? "" : "off"}" style="width:10px;height:10px;box-shadow:none"></span>
+            <span style="font-size:13px;line-height:1.4">${esc(p.title)}<br><span class="sub">${esc(p.sub)}</span>${p.action ? `<br><button class="btn primary sm mt" data-act="${p.action}">${esc(p.actionLabel)}</button>` : ""}</span>
           </div>
-        </div>
-      </section>
-
-      <section class="card">
-        <h3>Recent pauses</h3>
-        ${recent.length ? `<ul class="history">${recent.map((r) => `<li><span>${r.path && PATHS[r.path] ? PATHS[r.path].emoji + " " : ""}${esc(r.trigger || "Pause")} <span class="dim small">· ${ago(r.at)}</span></span>${r.completed ? `<span class="tag ok">rode it out ✓</span>` : r.endedAt ? `<span class="tag no">exited</span>` : `<span class="tag no">in progress</span>`}</li>`).join("")}</ul>` : `<p class="small dim" style="margin:0">No pauses yet. When one happens, it shows up here.</p>`}
-      </section>
-
-      <div class="exit-area">
-        <button class="btn red big block" data-act="emergency-home">🚨 Emergency exit</button>
-        <p class="xs dim">Takes you straight to your safe page.</p>
+        </nav>
+        <main class="desk-main" id="home">
+          <div class="between" style="align-items:flex-end;flex-wrap:wrap">
+            <div><h1 style="margin:0;font-size:34px;font-weight:700;letter-spacing:-1.2px">${greeting()}</h1><p style="margin:4px 0 0;font-size:15px" class="sub">Ride out the urge. It always passes.</p></div>
+            <button class="btn primary" data-act="practice">Practice a pause</button>
+          </div>
+          <div class="stat-row">
+            <div class="glass card"><div class="n">${n.total}</div><div class="sub" style="font-size:14px">times you paused</div></div>
+            <div class="glass card"><div class="n">${n.ridden}</div><div class="sub" style="font-size:14px">rode it all the way out</div></div>
+            <div class="glass card"><div class="n">${n.streak}</div><div class="sub" style="font-size:14px">current streak</div></div>
+          </div>
+          ${fallNote() ? `<div>${fallNote()}</div>` : ""}
+          <div class="desk-cols">
+            ${settingsCard()}
+            <div style="display:flex;flex-direction:column;gap:16px">${watchCard()}${recentCard()}</div>
+          </div>
+          ${exitBlock()}
+        </main>
       </div>`;
+      return;
+    }
+    $app.innerHTML = `<div class="screen">
+      <header class="brand">${mark()}<div class="col"><span class="brand-name">Pause</span><span class="sub" style="font-size:14px">Ride out the urge. It always passes.</span></div></header>
+      ${protectionCard()}
+      <section class="glass card" style="display:flex;flex-direction:column;gap:14px;padding:18px">
+        <div class="row" style="align-items:baseline"><span class="big-num">${n.total}</span><span style="font-size:15px;font-weight:600">times you paused</span></div>
+        <div class="grid2">
+          <div class="tile"><div class="n">${n.ridden}</div><div class="small">rode it all the way out</div></div>
+          <div class="tile"><div class="n">${n.streak}</div><div class="small">current streak</div></div>
+        </div>
+        ${fallNote()}
+        <button class="btn primary block" data-act="practice">Practice a pause</button>
+      </section>
+      ${watchCard()}
+      ${recentCard()}
+      ${settingsCard()}
+      ${exitBlock()}
+    </div>`;
   }
 
   async function setSetting(key, value) {
@@ -279,100 +442,151 @@
     return Math.max(0, Math.ceil((ap.endsAt - Date.now()) / 1000));
   }
 
+  function timerSvg(size) {
+    const r = size === "lg" ? 82 : 68;
+    const box = size === "lg" ? 180 : 150;
+    const sw = size === "lg" ? 7 : 6;
+    const c = 2 * Math.PI * r;
+    const ap = state.activePause;
+    const left = remaining();
+    const off = ap ? c * (left / (ap.minutes * 60)) : 0;
+    return `<div class="glass timer ${size || ""}">
+      <svg width="${box}" height="${box}" viewBox="0 0 ${box} ${box}" aria-hidden="true">
+        <circle cx="${box / 2}" cy="${box / 2}" r="${r}" fill="none" stroke="var(--ring-track)" stroke-width="${sw}"/>
+        <circle class="js-ring" data-c="${c}" cx="${box / 2}" cy="${box / 2}" r="${r}" fill="none" stroke="#7c6ff0" stroke-width="${sw}" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${off}" transform="rotate(-90 ${box / 2} ${box / 2})" style="transition:stroke-dashoffset 1s linear"/>
+      </svg>
+      <div class="in"><span class="clock js-clock" role="timer" aria-live="off">${clock(left)}</span><span class="lbl js-lbl">${left ? "REMAINING" : "YOU DID IT"}</span></div>
+    </div>`;
+  }
+
+  function lockOrGo() {
+    const left = remaining();
+    return left
+      ? `<div class="glass lockbar js-lock">${ICON.lock}<span>Locked until the pause ends · <span class="js-left num">${clock(left)}</span></span></div>`
+      : `<button class="btn primary block js-lock" data-act="letmego">The urge passed — let me go ✓</button>`;
+  }
+
   function updateClock() {
     const ap = state.activePause;
     if (!ap || view !== "pause") return;
     const left = remaining();
     const total = ap.minutes * 60;
-    const circ = 2 * Math.PI * 52;
-    const ring = document.getElementById("ringfg");
-    if (ring) ring.setAttribute("stroke-dashoffset", String(circ * (left / total)));
-    const c = document.getElementById("clock");
-    if (c) c.textContent = clock(left);
-    const lbl = document.getElementById("clocklbl");
-    if (lbl) lbl.textContent = left ? "remaining" : "you did it";
-    const go = document.getElementById("letmego");
-    if (go) {
-      go.disabled = left > 0;
-      go.textContent = left ? "Locked until the pause ends · " + clock(left) : "The urge passed — let me go ✓";
+    document.querySelectorAll(".js-ring").forEach((el) => el.setAttribute("stroke-dashoffset", String(Number(el.dataset.c) * (left / total))));
+    document.querySelectorAll(".js-clock").forEach((el) => (el.textContent = clock(left)));
+    document.querySelectorAll(".js-lbl").forEach((el) => (el.textContent = left ? "REMAINING" : "YOU DID IT"));
+    document.querySelectorAll(".js-left").forEach((el) => (el.textContent = clock(left)));
+    document.querySelectorAll(".js-left-pill").forEach((el) => (el.textContent = left ? clock(left) + " left" : "Time's up"));
+    if (!left && !ui.unlocked) {
+      ui.unlocked = true;
+      Platform.setLocked(false);
+      if (!ui.path) renderPause();
+      else document.querySelectorAll(".js-lock").forEach((el) => { el.outerHTML = lockOrGo(); });
     }
-    const note = document.getElementById("gonote");
-    if (note) note.textContent = left
-      ? "The pause stays up while the timer runs — that's the point. Do one of the activities; the craving peaks and fades on its own."
-      : "Notice how different you feel from a few minutes ago? That's the whole trick. It works every time you let it.";
-    if (!left) Platform.setLocked(false);
+  }
+
+  function wayTiles(wide) {
+    return `<div class="ways">${PATH_KEYS.map((p, i) => `
+      <button class="glass way" data-act="path" data-p="${p}">
+        <span class="em" aria-hidden="true">${PATHS[p].emoji}</span>
+        <span class="t">${PATHS[p].label}</span><span class="s">${PATHS[p].blurb}</span>
+        ${ui.done.has(p) ? `<span class="done">Done ✓</span>` : wide ? `<span class="k">Press ${i + 1}</span>` : ""}
+      </button>`).join("")}</div>`;
+  }
+
+  function escalationChip(ap) {
+    return ap.multiplier > 1 ? `<span class="chip-note warm" style="align-self:center">This pause is ${ap.multiplier}× longer: you came back within 30 minutes.</span>` : "";
   }
 
   function renderPause() {
+    if (ui.path) return renderActivity();
     const ap = state.activePause;
-    const practice = ap.hit === "Practice run";
-    const circ = 2 * Math.PI * 52;
-    const left = remaining();
-    const donePaths = [...ui.done];
-    $app.innerHTML = `
-      <div class="pause-head">
-        <p class="eyebrow">Pause caught it</p>
-        <h2>Hold on. Let's give this a minute — literally.</h2>
-        <p>${practice ? "" : (ap.target && !C.match(ap.target, state.watch) && C.searchTerms(ap.target)) ? "Pause caught a search for something on your watch list. " : isApp(ap.hit) ? `You were opening <b style="color:var(--text)">${esc(targetName(ap))}</b>. ` : ap.target ? `You were headed to <b style="color:var(--text)">${esc(targetName(ap))}</b>. ` : ap.hit ? "Pause caught a search for something on your watch list. " : ""}Nothing here is judging you. Pick something to do with the next few minutes while the urge burns itself out.</p>
-        ${ap.multiplier > 1 ? `<p class="warn mt" style="max-width:24rem;margin-left:auto;margin-right:auto">⚡ This pause is ${ap.multiplier}× longer — you came back within 30 minutes of the last one. Each quick return doubles the timer again, up to 60 minutes.</p>` : ""}
-        <div class="ring">
-          <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--border)" stroke-width="9"/>
-          <circle id="ringfg" cx="60" cy="60" r="52" fill="none" stroke="var(--accent)" stroke-width="9" stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${circ * (left / (ap.minutes * 60))}" style="transition:stroke-dashoffset 1s linear"/></svg>
-          <div class="inner"><span class="clock" id="clock">${clock(left)}</span><span class="lbl" id="clocklbl">${left ? "remaining" : "you did it"}</span></div>
+    if (isWide()) {
+      $app.innerHTML = `<div class="dgate">
+        <div class="between" style="flex-wrap:wrap">
+          <div class="row">${mark("sm")}<span class="eyebrow" style="color:var(--dim);font-size:13px">Pause caught it</span></div>
+          <span class="glass pill" style="font-size:13px;font-weight:600;color:var(--dim)">${esc(contextLabel(ap))}</span>
         </div>
-        ${donePaths.length ? `<p class="donepaths">${donePaths.map((p) => PATHS[p].emoji + " " + PATHS[p].label).join("  ·  ")} — done ✓</p>` : ""}
-      </div>
-      <div id="pathzone"></div>
-      <div class="exit-area">
-        <button class="btn primary big block" id="letmego" data-act="letmego" ${left ? "disabled" : ""}>${left ? "Locked until the pause ends · " + clock(left) : "The urge passed — let me go ✓"}</button>
-        <p class="xs dim" id="gonote"></p>
-        <div class="mt2">
-          <button class="btn red block" data-act="emergency">🚨 Emergency exit — get me out of here</button>
-          <p class="xs dim">Opens your safe page and clears this screen. It ends the pause early — and coming back within 30 minutes makes the next one longer.</p>
+        <div style="display:flex;flex-wrap:wrap;gap:48px;align-items:center">
+          <div style="flex:1 1 380px;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:20px">
+            <h1>Hold on. Let's give this a minute.</h1>
+            <p style="margin:0;font-size:17px;line-height:1.55;max-width:440px" class="sub">Nothing here is judging you. Pick something to do while the urge burns itself out.</p>
+            ${escalationChip(ap)}
+            <div style="display:flex;align-items:center;gap:24px;flex-wrap:wrap">
+              ${timerSvg("lg")}
+              <div class="col" style="gap:6px"><span style="font-size:14px;font-weight:600;color:var(--link)" class="js-lockline">${remaining() ? "Locked until the pause ends" : "You made it through"}</span><span class="sub">${plural(C.stats(state).ridden, "urge", "urges")} ridden out so far</span></div>
+            </div>
+          </div>
+          <div style="flex:1 1 480px;min-width:0">${wayTiles(true)}</div>
+        </div>
+        <div class="foot">
+          ${remaining() ? "" : lockOrGo()}
+          <button class="btn exit lg" data-act="emergency"><span aria-hidden="true">🚨</span>Emergency exit<span class="kbd">Esc</span></button>
+          <p class="caption">Opens your safe page. Back within 30 min? Next pause doubles.</p>
         </div>
       </div>`;
-    renderPathZone();
-    updateClock();
-  }
-
-  function renderPathZone() {
-    const z = document.getElementById("pathzone");
-    if (!z) return;
-    if (!ui.path) {
-      z.innerHTML = `<div class="paths">${Object.keys(PATHS).map((p, i) => `
-        <button class="path" data-act="path" data-p="${p}" style="animation-delay:${i * 40}ms">
-          <span class="em" aria-hidden="true">${PATHS[p].emoji}</span>
-          <b>${PATHS[p].label}${ui.done.has(p) ? " ✓" : ""}</b>
-          <span class="blurb">${PATHS[p].blurb}</span>
-        </button>`).join("")}</div>`;
       return;
     }
-    const p = ui.path;
-    z.innerHTML = `<section class="card" style="margin-top:22px">
-      <div class="row" style="justify-content:space-between;margin-bottom:14px">
-        <h3 style="margin:0">${PATHS[p].emoji} ${PATHS[p].label}</h3>
-        <button class="btn sm" data-act="allpaths">← All options</button>
+    $app.innerHTML = `<div class="screen" style="gap:16px">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center">
+        <span class="eyebrow">Pause caught it</span>
+        <h1 class="h1">Hold on. Let's give this a minute.</h1>
+        <p class="lead">Nothing here is judging you. Pick something while the urge burns out.</p>
       </div>
-      <div id="activity"></div></section>`;
-    ({ breathe: Breathe, affirmation: Affirmation, challenge: Challenge, cats: Cats })[p](document.getElementById("activity"));
+      ${escalationChip(ap)}
+      ${timerSvg()}
+      ${wayTiles(false)}
+      ${lockOrGo()}
+      <div class="foot">
+        <button class="btn exit block" style="height:52px;border-radius:26px;font-size:17px" data-act="emergency"><span aria-hidden="true">🚨</span>Emergency exit</button>
+        <p class="caption">Opens your safe page. Back within 30 min? Next pause doubles.</p>
+      </div>
+    </div>`;
+  }
+
+  function openPath(p) {
+    stopActivity();
+    ui.path = p;
+    renderActivity();
+    window.scrollTo(0, 0);
+  }
+
+  function backToChoices() {
+    stopActivity();
+    ui.path = null;
+    renderPause();
   }
 
   function markDone(p) {
     ui.done.add(p);
     ui.lastPath = p;
-    ui.path = null;
-    stopActivity();
-    renderPause();
+    backToChoices();
   }
 
   let activityCleanup = null;
   function stopActivity() {
-    if (activityCleanup) { try { activityCleanup(); } catch (e) {} activityCleanup = null; }
+    if (activityCleanup) { try { activityCleanup(); } catch (e) { /* ignore */ } activityCleanup = null; }
+  }
+
+  function topbar() {
+    const left = remaining();
+    return `<div class="topbar">
+      <button class="glass icon-btn" aria-label="Back to choices" data-act="allpaths">${ICON.back}</button>
+      <span class="glass pill js-left-pill">${left ? clock(left) + " left" : "Time's up"}</span>
+      <span class="spacer"></span>
+    </div>`;
+  }
+
+  function renderActivity() {
+    const p = ui.path;
+    $app.innerHTML = `<div class="screen" id="activity" style="gap:18px"></div>`;
+    const el = document.getElementById("activity");
+    ({ breathe: Breathe, affirmation: Affirmation, challenge: Challenge, cats: Cats })[p](el);
   }
 
   async function letMeGo() {
     if (remaining() > 0) return;
     const ap = state.activePause;
+    if (!ap) return;
     const path = ui.path || ui.lastPath || [...ui.done][0] || "none";
     C.finishPause(state, path, true);
     await persist();
@@ -384,18 +598,19 @@
 
   function renderDone(ap) {
     view = "done";
-    const practice = ap.hit === "Practice run";
+    const practice = isPractice(ap.hit);
     const host = targetName(ap);
-    const confetti = ["#7c6ff0", "#ffb38a", "#5ed3b3", "#f06fa8", "#ffd166"].map((c, i) => `<span class="confetti" style="left:${12 + i * 18}%;background:${c};animation-delay:${i * 80}ms"></span>`).join("");
-    $app.innerHTML = `<div class="exited" style="position:relative">${confetti}
-      <p style="font-size:52px;margin:0">🌅</p>
-      <h2>You rode it out.</h2>
-      <p class="dim">That's one more urge that didn't get to decide for you. ${C.stats(state).streak > 1 ? `You're on a ${C.stats(state).streak}-day streak.` : ""}</p>
-      <button class="btn mint big block mt2" data-act="safe">Take me somewhere better →</button>
-      ${practice ? `<button class="btn block mt" data-act="home">Back to Pause home</button>` : `
-        <button class="btn block mt" data-act="home">Open Pause home</button>
-        ${ap.target ? `<button class="linkish mt" data-act="continue" data-target="${esc(ap.target)}" data-hit="${esc(ap.hit)}">Continue to ${esc(host)} anyway</button>
-        <p class="xs dim">Continuing lets that site through for 10 minutes. If you're back in a pause within 30 minutes, the next one is twice as long.</p>` : ""}`}
+    const st = C.stats(state);
+    $app.innerHTML = `<div class="screen center" style="position:relative;overflow:hidden">${confetti()}
+      <span class="big-em" aria-hidden="true">🌅</span>
+      <h1 class="end-title">You rode it out.</h1>
+      <p class="end-body">That's ${plural(st.ridden, "urge", "urges")} ridden out. This one didn't get to decide for you.${st.streak > 1 ? ` ${st.streak} days in a row.` : ""}</p>
+      <div class="end-actions">
+        <button class="btn primary lg block" data-act="safe">Take me somewhere better →</button>
+        <button class="btn ghost lg block" data-act="home">${practice ? "Back to Pause home" : "Open Pause home"}</button>
+      </div>
+      ${!practice && ap.target !== undefined && (ap.target || isApp(ap.hit)) ? `<button class="linkish" data-act="continue" data-target="${esc(ap.target)}" data-hit="${esc(ap.hit)}">Continue to ${esc(host)} anyway</button>
+        <p class="caption">That lets it through for 10 minutes. Back in a pause within 30 minutes? The next one doubles.</p>` : ""}
     </div>`;
   }
 
@@ -414,38 +629,49 @@
 
   function renderExited(url) {
     view = "exited";
-    $app.innerHTML = `<div class="exited">
-      <p style="font-size:52px;margin:0">🌿</p>
-      <h2>You're out.</h2>
-      <p class="dim">Your safe page should have opened — go there, breathe, let the moment pass. If it didn't open, tap below.</p>
-      <button class="btn primary big block mt2" data-act="safe" data-url="${esc(url)}">Open my safe page →</button>
-      <button class="btn block mt" data-act="home">Back to Pause home</button>
+    $app.innerHTML = `<div class="screen center" style="padding-left:24px;padding-right:24px">
+      <span class="big-em" aria-hidden="true">🌿</span>
+      <h1 class="end-title">You're out.</h1>
+      <p class="end-body">Your safe page should have opened. Go there, breathe, let the moment pass. If it didn't open, tap below.</p>
+      <div class="end-actions">
+        <button class="btn primary lg block" data-act="safe" data-url="${esc(url)}">Open my safe page →</button>
+        <button class="btn ghost lg block" data-act="home">Back to Pause home</button>
+      </div>
+      <span class="caption" style="margin-top:8px;font-size:13px">Still counts: you caught it. 💜</span>
     </div>`;
   }
 
   /* ------------------------------- activities ------------------------------ */
 
   function Breathe(el) {
-    const phases = [["Breathe in…", 4], ["Hold…", 2], ["Let it go…", 4]];
-    let i = 0, cycles = 0, t = null;
+    // 4-2-4 rhythm, six breaths. The orb's CSS animation runs on the same 10 s cycle.
+    const phases = [["Breathe in", "In 4", 4], ["Hold", "Hold 2", 2], ["Let it go", "Out 4", 4]];
+    const GOAL = 6;
+    let i = 0, breaths = 0, t = null;
     function draw() {
-      const fin = cycles >= 3;
-      el.innerHTML = `<div class="center">
-        <div class="orb-wrap"><div class="orb-glow"></div><div class="orb"><span>${phases[i][0]}</span></div></div>
-        <p class="small dim">Follow the orb — it swells from the center as you breathe in, and settles as you let go.</p>
-        <p class="small" style="font-weight:700;margin:4px 0 0">${fin ? "Three full cycles. Notice your shoulders?" : "Cycle " + Math.min(cycles + 1, 3) + " of 3"}</p>
-        <div class="pips">${[0, 1, 2].map((k) => `<i class="${cycles > k ? "on" : ""}"></i>`).join("")}</div>
-        <button class="btn mint mt2" data-act="pathdone" data-p="breathe" ${fin ? "" : "disabled"}>${fin ? "That helped ✓" : "Keep breathing…"}</button>
-      </div>`;
+      const fin = breaths >= GOAL;
+      el.innerHTML = `${topbar()}
+        <div class="orb-stage"><div class="glass orb-ring"><div class="orb"><span class="js-phase">${phases[i][0]}</span></div></div></div>
+        <div class="phases">${phases.map((p, k) => `<span class="${k === i ? "on" : "glass"}">${p[1]}</span>`).join("")}</div>
+        <div class="glass card" style="display:flex;flex-direction:column;gap:10px;align-items:center">
+          <p style="margin:0;text-align:center;font-size:15px;line-height:1.5" class="sub">${fin ? "Six slow breaths. Notice your shoulders?" : "Follow the orb. Each breath takes the edge off a little more."}</p>
+          <div class="dots">${Array.from({ length: GOAL }, (_, k) => `<i class="${k < breaths ? "on" : ""}"></i>`).join("")}<span class="sub" style="margin-left:4px">${Math.min(breaths, GOAL)} of ${GOAL} breaths</span></div>
+          ${fin ? `<button class="btn mintsoft" data-act="pathdone" data-p="breathe">That helped ✓</button>` : ""}
+        </div>`;
     }
     function step() {
       t = setTimeout(() => {
-        if (i === phases.length - 1) cycles++;
+        if (i === phases.length - 1) breaths++;
         i = (i + 1) % phases.length;
-        const span = el.querySelector(".orb span");
-        if (cycles >= 3 || i === 0) draw(); else if (span) span.textContent = phases[i][0];
+        const label = el.querySelector(".js-phase");
+        const pills = el.querySelectorAll(".phases span");
+        if (i === 0) draw();
+        else {
+          if (label) label.textContent = phases[i][0];
+          pills.forEach((s, k) => { s.className = k === i ? "on" : "glass"; });
+        }
         step();
-      }, phases[i][1] * 1000);
+      }, phases[i][2] * 1000);
     }
     draw();
     step();
@@ -455,106 +681,109 @@
   function Affirmation(el) {
     const custom = state.settings.customAffirmation.trim();
     const list = custom ? [custom].concat(AFFIRMATIONS) : AFFIRMATIONS;
-    const goal = 3;
-    const a = { idx: Math.floor(Math.random() * (custom ? 1 : list.length)), said: 0, listening: false, recording: false, heard: "", feedback: "", audio: null, micBlocked: false, typed: "", saidAloud: false };
-    let rec = null, media = null, chunks = [];
+    const GOAL = 3;
+    const a = { idx: custom ? 0 : Math.floor(Math.random() * list.length), said: 0, listening: false, heard: new Set(), feedback: "", typing: false, typed: "", aloud: false };
+    let rec = null;
     const current = () => list[a.idx % list.length];
+    const words = () => current().split(/\s+/);
 
+    function markHeard(transcript) {
+      const said = new Set(norm(transcript));
+      words().forEach((w, k) => { const n = norm(w)[0]; if (n && said.has(n)) a.heard.add(k); });
+    }
     function advance() {
-      a.said++; a.idx++; a.heard = ""; a.audio = null; a.saidAloud = false; a.typed = "";
-      a.feedback = "That one's in. 💪";
+      a.said++; a.idx++; a.heard = new Set(); a.typed = ""; a.aloud = false;
+      a.feedback = a.said >= GOAL ? "" : "That one's in. 💪 Here's the next.";
       draw();
     }
-    function heard(transcript) {
+    function finalResult(transcript) {
       a.listening = false;
-      a.heard = transcript;
+      markHeard(transcript);
       if (wordMatch(current(), transcript) >= 0.55) advance();
-      else { a.feedback = "I heard you, but not quite the words — try once more, nice and clear."; draw(); }
+      else { a.feedback = "I heard you, but not quite all the words. Once more, nice and clear."; draw(); }
     }
-    function micFail(msg) { a.listening = false; a.recording = false; a.micBlocked = true; a.feedback = msg; draw(); }
+    function micFail(msg) { a.listening = false; a.typing = true; a.feedback = msg; draw(); }
 
-    window.__pauseSpeech = (t) => heard(String(t || ""));
-    window.__pauseSpeechError = (code) => {
-      if (code === "denied") micFail("The mic is off for Pause — no problem. Use a no-mic option below; they count just the same.");
-      else micFail("Couldn't hear that — try again, or use one of the no-mic options below.");
-    };
+    window.__pauseSpeech = (t) => finalResult(String(t || ""));
+    window.__pauseSpeechError = (code) => micFail(code === "denied"
+      ? "The mic is off for Pause. No problem: the typed version counts just the same."
+      : "Couldn't hear that. Try again, or type it instead.");
 
     function listen() {
+      if (a.listening) { try { rec && rec.stop(); } catch (e) { /* ignore */ } return; }
       if (Platform.nativeListen) {
-        a.listening = true; a.feedback = "Listening… say the words out loud."; draw();
+        a.listening = true; a.feedback = ""; draw();
         Platform.nativeListen();
         return;
       }
       const Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!Ctor) return micFail("This browser can't listen for your voice — no problem, use one of the no-mic options below.");
+      if (!Ctor) return micFail("This window can't listen for your voice. Type it instead; it counts just the same.");
       rec = new Ctor();
-      rec.lang = "en-US"; rec.interimResults = false; rec.continuous = false;
-      rec.onresult = (e) => heard(((e.results[0] && e.results[0][0] && e.results[0][0].transcript) || "").trim());
+      rec.lang = "en-US"; rec.interimResults = true; rec.continuous = false;
+      rec.onresult = (e) => {
+        let text = "", final = false;
+        for (let k = 0; k < e.results.length; k++) { text += e.results[k][0].transcript + " "; if (e.results[k].isFinal) final = true; }
+        if (final) finalResult(text);
+        else { markHeard(text); paintWords(); }
+      };
       rec.onend = () => { if (a.listening) { a.listening = false; draw(); } };
       rec.onerror = (e) => {
         const err = e && e.error;
-        if (err === "not-allowed" || err === "service-not-allowed" || err === "audio-capture") micFail("The mic is blocked for this window — that's the browser saying no, not you doing anything wrong. Use a no-mic option below; they count just the same.");
-        else micFail("Couldn't hear that — try again, or use one of the no-mic options below.");
+        if (err === "not-allowed" || err === "service-not-allowed" || err === "audio-capture") micFail("The mic is blocked for this window. Type it instead; it counts just the same.");
+        else if (err !== "aborted" && err !== "no-speech") micFail("Couldn't hear that. Try again, or type it instead.");
+        else { a.listening = false; draw(); }
       };
-      a.listening = true; a.feedback = "Listening… say the words out loud."; draw();
+      a.listening = true; a.feedback = ""; draw();
       try { rec.start(); } catch (err) { a.listening = false; draw(); }
     }
-    async function record() {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === "undefined") return micFail("This window doesn't expose a microphone — use one of the no-mic options below instead.");
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        media = new MediaRecorder(stream);
-        chunks = [];
-        media.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
-        media.onstop = () => {
-          a.audio = URL.createObjectURL(new Blob(chunks, { type: media.mimeType || "audio/webm" }));
-          stream.getTracks().forEach((t) => t.stop());
-          a.recording = false;
-          a.feedback = "That's you, saying it. Tick the box below to count it.";
-          draw();
-        };
-        media.start();
-        a.recording = true; a.feedback = "Recording — say it like you mean it."; draw();
-      } catch (err) {
-        micFail("Mic access was blocked. The no-mic options below work just as well.");
-      }
+    function paintWords() {
+      el.querySelectorAll(".words span").forEach((s, k) => s.classList.toggle("heard", a.heard.has(k)));
+      const st = el.querySelector(".js-heard");
+      if (st && a.listening) st.textContent = `Listening… ${a.heard.size} of ${words().length} words heard`;
     }
     function checkTyped() {
       if (wordMatch(current(), a.typed) >= 0.8) advance();
-      else { a.feedback = "Not quite — type the affirmation word for word, exactly as it's written above. Feeling each word is the point."; draw(); }
+      else { a.feedback = "Not quite. Type it word for word; feeling each word is the point."; draw(); }
     }
 
     function draw() {
-      const fin = a.said >= goal;
-      if (fin) {
-        el.innerHTML = `<div class="center"><p class="small dim" style="font-weight:700;text-transform:uppercase;letter-spacing:.08em">${a.said} of ${goal} said</p>
-          <p style="font-size:18px;font-weight:800;color:var(--mint)">Three affirmations, out loud. That's not nothing — that's you, choosing. 🎉</p>
-          <button class="btn mint" data-act="pathdone" data-p="affirmation">Done ✓</button></div>`;
+      if (a.said >= GOAL) {
+        el.innerHTML = `${topbar()}
+          <div class="mic-stage" style="text-align:center">
+            <span class="big-em" aria-hidden="true">💜</span>
+            <h1 class="h1">Three times, out loud.</h1>
+            <p class="lead" style="max-width:20rem">That's not nothing. That's you, choosing.</p>
+            <button class="btn mintsoft" data-act="pathdone" data-p="affirmation">Done ✓</button>
+          </div>`;
         return;
       }
-      el.innerHTML = `<div class="center">
-        <p class="xs dim" style="font-weight:700;text-transform:uppercase;letter-spacing:.08em;margin:0">Say this out loud — your voice, not just your eyes</p>
-        <blockquote class="aff">“${esc(current())}”</blockquote>
-        <p class="small" style="font-weight:700;margin:10px 0 0">${a.said} of ${goal} said</p>
-        <div class="pips">${[0, 1, 2].map((k) => `<i class="${a.said > k ? "on" : ""}"></i>`).join("")}</div>
-        <div class="row wrap mt2" style="justify-content:center">
-          <button class="btn primary" data-a="listen" ${a.listening ? "disabled" : ""}>${a.listening ? "🎙️ Listening…" : "🎙️ Say it — I'm listening"}</button>
-          ${a.recording ? `<button class="btn red" data-a="stop">■ Stop recording</button>` : `<button class="btn" data-a="record">● Record instead</button>`}
+      const ws = words();
+      el.innerHTML = `${topbar()}
+        <div class="col" style="gap:4px">
+          <div class="between"><h1 class="h1">🎙️ Say it out loud</h1><span class="sub" style="font-weight:600">${a.said + 1} of ${GOAL}</span></div>
+          <p class="lead" style="color:var(--dim)">Read it slowly. Mean it a little more each time.</p>
         </div>
-        ${a.audio ? `<audio controls src="${a.audio}" style="width:100%;max-width:24rem;margin-top:14px"></audio>` : ""}
-        ${a.heard ? `<p class="small dim">Heard: “${esc(a.heard)}”</p>` : ""}
-        ${a.feedback ? `<p class="small" style="color:var(--accent);font-weight:600">${esc(a.feedback)}</p>` : ""}
-        <div class="nomic ${a.micBlocked ? "hl" : ""}">
-          <b class="small">No mic? No problem.</b>
-          <p class="xs dim" style="margin:4px 0 0">Either way below counts — the point was never the mic, it's you actually engaging with the words.</p>
-          <label class="check"><input type="checkbox" data-a="aloud" ${a.saidAloud ? "checked" : ""}/> I read the words above out loud, for real</label>
-          <button class="btn mint block mt" data-a="count" ${a.saidAloud ? "" : "disabled"}>Count it ✓</button>
-          <div class="or">or type it</div>
-          <input class="field" data-a="typed" placeholder="Type the affirmation word for word…" value="${esc(a.typed)}" autocomplete="off" />
-          <button class="btn dark block mt" data-a="check">Check my typing</button>
+        <div class="glass words">${ws.map((w, k) => `<span class="${a.heard.has(k) ? "heard" : ""}">${esc(w)}</span>`).join("")}</div>
+        ${a.typing ? `
+        <div class="glass nomic">
+          <label class="check"><input type="checkbox" data-a="aloud" ${a.aloud ? "checked" : ""}/> I read the words above out loud, for real</label>
+          <button class="btn mintsoft block" data-a="count" ${a.aloud ? "" : "disabled"}>Count it ✓</button>
+          <span class="small" style="text-align:center">or type it word for word</span>
+          <input class="field" data-a="typed" placeholder="Type the words above…" value="${esc(a.typed)}" autocomplete="off" aria-label="Type the affirmation" />
+          <button class="btn primary sm block" data-a="check">Check my typing</button>
+          ${a.feedback ? `<span class="small" style="color:var(--link);font-weight:600;text-align:center">${esc(a.feedback)}</span>` : ""}
         </div>
-        <p class="xs dim mt">Your voice is checked only on this device — nothing is uploaded by Pause.</p>
-      </div>`;
+        <button class="linkish" data-a="voice" style="align-self:center">Use my voice instead</button>` : `
+        <div class="mic-stage">
+          <div class="mic ${a.listening ? "on" : ""}"><span class="ring"></span><button data-a="listen" aria-label="${a.listening ? "Stop listening" : "Start listening"}">${ICON.mic}</button></div>
+          <div class="levels" aria-hidden="true">${"<i></i>".repeat(9)}</div>
+          <span class="js-heard" style="font-size:15px;font-weight:600;text-align:center">${a.listening ? `Listening… ${a.heard.size} of ${ws.length} words heard` : a.feedback || "Tap the mic and read it out loud"}</span>
+        </div>
+        <div class="glass between" style="border-radius:22px;padding:14px 16px">
+          <span class="sub">Can't talk right now?</span>
+          <button class="btn soft sm" data-a="type">Type it instead</button>
+        </div>`}
+        <p class="caption" style="font-size:11px">Your voice is checked on this device. Pause doesn't upload or keep it.</p>`;
     }
 
     el.addEventListener("click", (e) => {
@@ -562,20 +791,19 @@
       if (!b) return;
       const k = b.getAttribute("data-a");
       if (k === "listen") listen();
-      else if (k === "record") record();
-      else if (k === "stop" && media) media.stop();
-      else if (k === "count" && a.saidAloud) advance();
+      else if (k === "type") { try { rec && rec.abort(); } catch (x) { /* ignore */ } a.listening = false; a.typing = true; a.feedback = ""; draw(); }
+      else if (k === "voice") { a.typing = false; a.feedback = ""; draw(); }
+      else if (k === "count" && a.aloud) advance();
       else if (k === "check") checkTyped();
     });
     el.addEventListener("change", (e) => {
-      if (e.target.matches('[data-a="aloud"]')) { a.saidAloud = e.target.checked; const c = el.querySelector('[data-a="count"]'); if (c) c.disabled = !a.saidAloud; }
+      if (e.target.matches('[data-a="aloud"]')) { a.aloud = e.target.checked; const c = el.querySelector('[data-a="count"]'); if (c) c.disabled = !a.aloud; }
     });
     el.addEventListener("input", (e) => { if (e.target.matches('[data-a="typed"]')) a.typed = e.target.value; });
     el.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches('[data-a="typed"]')) checkTyped(); });
     draw();
     activityCleanup = () => {
-      try { rec && rec.stop(); } catch (e) {}
-      try { media && media.state === "recording" && media.stop(); } catch (e) {}
+      try { rec && rec.abort(); } catch (e) { /* ignore */ }
       window.__pauseSpeech = null; window.__pauseSpeechError = null;
     };
   }
@@ -598,67 +826,90 @@
 
   function Challenge(el) {
     const GOAL = 8;
-    let solved = 0, streak = 0, problem = makeProblem(1), flash = "";
+    let solved = 0, streak = 0, problem = makeProblem(1), entry = "", note = null, shake = false;
     const level = () => Math.min(4, 1 + Math.floor(solved / 2));
-    function draw(shake) {
+    const eyebrow = () => ["", "WARMING UP", "GETTING HARDER", "GETTING HARDER", "LAST STRETCH"][level()];
+    function draw() {
       if (solved >= GOAL) {
-        el.innerHTML = `<div class="center" style="position:relative;overflow:hidden;padding:10px 0">
-          ${["#7c6ff0", "#ffb38a", "#5ed3b3", "#f06fa8", "#ffd166"].map((c, i) => `<span class="confetti" style="left:${12 + i * 18}%;background:${c};animation-delay:${i * 80}ms"></span>`).join("")}
-          <p style="font-size:48px;margin:0">🏆</p>
-          <p style="font-size:20px;font-weight:800;margin:8px 0 0">Challenge cleared!</p>
-          <p class="small dim">Eight problems, escalating to multi-step math — and your brain took the hit from <em>finishing something hard</em> instead. That's the trade working.</p>
-          <button class="btn mint" data-act="pathdone" data-p="challenge">Done ✓</button></div>`;
+        el.innerHTML = `${topbar()}
+          <div class="mic-stage" style="text-align:center;position:relative;overflow:hidden">${confetti()}
+            <span class="big-em" aria-hidden="true">🏆</span>
+            <h1 class="h1">Challenge cleared.</h1>
+            <p class="lead" style="max-width:22rem">Eight problems, up to two-steppers. Your brain got its hit from finishing something hard instead.</p>
+            <button class="btn mintsoft" data-act="pathdone" data-p="challenge">Done ✓</button>
+          </div>`;
         return;
       }
-      el.innerHTML = `<div class="center">
-        <div class="row small" style="justify-content:space-between;font-weight:700"><span>Level ${level()} of 4</span><span class="dim">${solved} / ${GOAL} solved</span></div>
-        <div class="bar"><div style="width:${(solved / GOAL) * 100}%"></div></div>
-        <p class="small dim" style="font-weight:700;text-transform:uppercase;letter-spacing:.08em;margin:22px 0 0">Solve it — no calculator, that's the point</p>
-        <p class="problem ${shake ? "shake" : ""}">${problem.text} = ?</p>
-        <form class="row mt" style="max-width:20rem;margin-left:auto;margin-right:auto" data-c="form">
-          <input class="field answer grow ${shake ? "bad" : ""}" type="text" inputmode="decimal" placeholder="Answer" aria-label="Your answer" autocomplete="off" />
-          <button class="btn orange">Check</button>
-        </form>
-        ${flash ? `<p class="small" style="color:var(--accent);font-weight:700" aria-live="polite">${esc(flash)}</p>` : ""}
-        <p class="xs dim">It gets harder every two solves — percentages and two-steppers by the end.</p>
-      </div>`;
-      const inp = el.querySelector("input");
-      if (inp) inp.focus({ preventScroll: true });
+      el.innerHTML = `${topbar()}
+        <div class="col" style="gap:10px">
+          <div class="between" style="align-items:baseline"><h1 class="h1">🧠 Challenge</h1><span class="sub" style="font-size:14px;font-weight:600">Problem ${solved + 1} of ${GOAL}</span></div>
+          <div class="steps" aria-hidden="true">${Array.from({ length: GOAL }, (_, k) => `<i class="${k < solved ? "done" : k === solved ? "cur" : ""}"></i>`).join("")}</div>
+        </div>
+        <div class="glass problem-card">
+          <span class="eyebrow" style="letter-spacing:2px">${eyebrow()}</span>
+          <div class="problem ${shake ? "shake" : ""}" aria-live="polite">${problem.text}</div>
+          <div class="answer ${entry ? "" : "empty"}" aria-label="Your answer">${entry ? esc(entry) : "your answer"}</div>
+          ${note ? `<span class="chip-note ${note.ok ? "ok" : "warm"}">${esc(note.t)}</span>` : `<span class="small">No calculator. That's the point.</span>`}
+        </div>
+        <div class="keypad">${["1", "2", "3", "4", "5", "6", "7", "8", "9", "−", "0", "⌫"].map((t) => `<button class="glass" data-k="${t}" aria-label="${t === "⌫" ? "Delete" : t === "−" ? "Minus" : t}">${t}</button>`).join("")}</div>
+        <button class="btn primary block" style="height:52px;border-radius:26px" data-k="check" ${entry && entry !== "-" ? "" : "disabled"}>Check answer</button>`;
+      shake = false;
     }
-    el.addEventListener("submit", (e) => {
-      e.preventDefault();
-      const raw = el.querySelector("input").value.trim();
-      const v = Number(raw);
-      if (!raw || isNaN(v)) { flash = "Type your answer first."; return draw(); }
-      if (v === problem.answer) {
+    function press(k) {
+      if (k === "⌫") entry = entry.slice(0, -1);
+      else if (k === "−") entry = entry.startsWith("-") ? entry.slice(1) : "-" + entry;
+      else if (k === "check") return check();
+      else if (/^\d$/.test(k) && entry.replace("-", "").length < 5) entry += k;
+      draw();
+    }
+    function check() {
+      if (!entry || entry === "-") return;
+      if (Number(entry) === problem.answer) {
         solved++; streak++;
-        flash = streak >= 3 ? `🔥 ${streak} in a row!` : "Correct! +10 focus points";
-        if (solved < GOAL) problem = makeProblem(level());
-        draw();
+        note = { ok: true, t: streak >= 2 ? `Last one right · ${streak} in a row` : "Last one right" };
+        problem = makeProblem(level());
       } else {
-        streak = 0;
-        flash = "Not quite — slow down, work it through.";
-        draw(true);
+        streak = 0; shake = true;
+        note = { ok: false, t: "Not quite. Slow down and work it through." };
       }
-    });
+      entry = "";
+      draw();
+    }
+    el.addEventListener("click", (e) => { const b = e.target.closest("[data-k]"); if (b && !b.disabled) press(b.getAttribute("data-k")); });
+    const onKey = (e) => {
+      if (e.target && e.target.matches && e.target.matches("input, textarea")) return;
+      if (/^\d$/.test(e.key)) press(e.key);
+      else if (e.key === "Backspace") press("⌫");
+      else if (e.key === "-") press("−");
+      else if (e.key === "Enter") press("check");
+      else return;
+      e.preventDefault();
+    };
+    document.addEventListener("keydown", onKey);
     draw();
-    activityCleanup = null;
+    activityCleanup = () => document.removeEventListener("keydown", onKey);
   }
 
   function Cats(el) {
-    let idx = Math.floor(Math.random() * CAT_LINES.length), seen = 1;
+    let idx = 0, seen = 1;
     function draw() {
       const l = CAT_LINES[idx % CAT_LINES.length];
       const ready = seen >= 3;
-      el.innerHTML = `<div class="center">
-        <div class="cat-img"><img src="cat.svg" alt="A very happy orange cat floating among painterly purple cosmic clouds, wearing tiny headphones" /></div>
-        <p style="font-size:15px;font-weight:500;max-width:28rem;margin:16px auto 0" aria-live="polite"><span style="font-size:20px">${l[0]}</span> ${esc(l[1])}</p>
-        <div class="row wrap mt2" style="justify-content:center">
-          <button class="btn pink" data-k="more">Another one 😹</button>
-          <button class="btn mint" data-act="pathdone" data-p="cats" ${ready ? "" : "disabled"}>${ready ? "Okay, I'm smiling ✓" : `Smile first (${Math.min(seen, 3)}/3)`}</button>
-        </div></div>`;
+      const left = remaining();
+      el.innerHTML = `
+        <div class="topbar"><button class="glass icon-btn" aria-label="Back to choices" data-act="allpaths">${ICON.back}</button><span class="glass pill js-left-pill">${left ? clock(left) + " left" : "Time's up"}</span><span class="spacer"></span></div>
+        <section class="glass" style="border-radius:30px;padding:18px;display:flex;flex-direction:column;gap:14px">
+          <div class="between"><h1 class="h1" style="font-size:22px">🐱 Funny cats</h1><button class="btn ghost sm" data-act="allpaths">← All options</button></div>
+          <div class="cat-art">${CAT_SVG}</div>
+          <p style="margin:0;font-size:16px;font-weight:500;line-height:1.5;text-align:center" aria-live="polite">${l[0]} ${esc(l[1])}</p>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:10px">
+            <button class="btn pink" style="width:240px;height:52px;border-radius:26px;font-size:17px" data-c="more">Another one 😹</button>
+            <button class="btn mintsoft" style="width:240px;height:48px;border-radius:24px;font-size:15px" data-act="pathdone" data-p="cats" ${ready ? "" : "disabled"}>${ready ? "Okay, I'm smiling ✓" : `Smile first (${Math.min(seen, 3)}/3) 😊`}</button>
+          </div>
+        </section>
+        ${lockOrGo()}`;
     }
-    el.addEventListener("click", (e) => { if (e.target.closest('[data-k="more"]')) { idx++; seen++; draw(); } });
+    el.addEventListener("click", (e) => { if (e.target.closest('[data-c="more"]')) { idx++; seen++; draw(); } });
     draw();
     activityCleanup = null;
   }
@@ -671,8 +922,8 @@
     const act = b.getAttribute("data-act");
     switch (act) {
       case "practice": return Platform.practice ? Platform.practice() : beginPause("", "Practice run");
-      case "path": ui.path = b.getAttribute("data-p"); return renderPathZone();
-      case "allpaths": stopActivity(); ui.path = null; return renderPathZone();
+      case "path": return openPath(b.getAttribute("data-p"));
+      case "allpaths": return backToChoices();
       case "pathdone": return markDone(b.getAttribute("data-p"));
       case "letmego": return letMeGo();
       case "emergency": return emergencyExit();
@@ -688,6 +939,21 @@
       }
       case "protect": return Platform.openProtection();
       case "pinning": return Platform.openPinning && Platform.openPinning();
+      case "togglewatch": homeUi.showWatch = !homeUi.showWatch; return renderHome();
+      case "nav": {
+        e.preventDefault();
+        homeUi.section = b.getAttribute("data-k");
+        if (homeUi.section === "watch") homeUi.showWatch = true;
+        renderHome();
+        const target = document.getElementById(homeUi.section);
+        if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+        return;
+      }
+      case "appearance": {
+        await setSetting("appearance", b.getAttribute("data-v"));
+        applyTheme();
+        return renderHome();
+      }
       case "unwatch": {
         const i = Number(b.getAttribute("data-i"));
         const w = state.watch[i];
@@ -736,18 +1002,33 @@
       await persist();
     }
     renderHome();
+    const input = document.querySelector('[data-form="watch"] input');
+    if (input) input.focus();
   });
 
   document.addEventListener("input", (e) => {
     const k = e.target.getAttribute && e.target.getAttribute("data-set");
-    if (k === "pauseMinutes") { const v = document.getElementById("pmv"); if (v) v.textContent = e.target.value; }
+    if (k === "pauseMinutes") {
+      const v = document.getElementById("pmv");
+      if (v) v.textContent = e.target.value;
+      e.target.style.setProperty("--fill", ((e.target.value - 1) / 14) * 100 + "%");
+    }
   });
   document.addEventListener("change", async (e) => {
     const k = e.target.getAttribute && e.target.getAttribute("data-set");
     if (!k) return;
     const v = e.target.type === "checkbox" ? e.target.checked : e.target.value;
     await setSetting(k, v);
-    if (k === "pauseMinutes" || k === "escalationEnabled" || k === "strictLock") renderHome();
+    if (k === "pauseMinutes" || k === "escalationEnabled") renderHome();
+  });
+
+  // Desktop shortcuts on the pause screen: 1–4 pick a way through, Esc is the emergency exit.
+  document.addEventListener("keydown", (e) => {
+    if (view !== "pause" || ui.path) return;
+    if (e.target && e.target.matches && e.target.matches("input, textarea, select")) return;
+    const n = Number(e.key);
+    if (n >= 1 && n <= 4) { e.preventDefault(); openPath(PATH_KEYS[n - 1]); }
+    else if (e.key === "Escape" && isWide()) { e.preventDefault(); emergencyExit(); }
   });
 
   // Android back button / system calls

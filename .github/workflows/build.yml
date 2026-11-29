@@ -60,7 +60,7 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: Pause build ${{ github.run_number }}
+          name: Pause 2.0 (build ${{ github.run_number }})
           make_latest: "true"
           body: |
             **Android:** open https://github.com/${{ github.repository }}/releases/latest/download/Pause.apk on your phone and install it.

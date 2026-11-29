@@ -226,19 +226,23 @@ class UrgeWatchService : AccessibilityService() {
         val box = LinearLayout(this)
         box.orientation = LinearLayout.VERTICAL
         box.gravity = Gravity.CENTER
-        box.setBackgroundColor(Color.parseColor("#F717142A"))
+        box.background = android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+            intArrayOf(Color.parseColor("#F52C2468"), Color.parseColor("#F53A2A62"), Color.parseColor("#F54D3047"), Color.parseColor("#F51D1838"), Color.parseColor("#F5113B36")),
+        )
         box.setPadding(dp(32f), dp(32f), dp(32f), dp(32f))
 
         val title = TextView(this)
-        title.text = "Pause is still running"
+        title.text = "Still pausing"
         title.setTextColor(Color.WHITE)
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f)
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28f)
+        title.typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
         title.gravity = Gravity.CENTER
         box.addView(title)
 
         val body = TextView(this)
-        body.text = "The rest of your phone is on hold until the timer ends. You've got this."
-        body.setTextColor(Color.parseColor("#A49EC4"))
+        body.text = "The rest of your phone waits until the timer ends. This will pass."
+        body.setTextColor(Color.parseColor("#C9C3E6"))
         body.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
         body.gravity = Gravity.CENTER
         body.setPadding(0, dp(12f), 0, dp(24f))
@@ -246,6 +250,15 @@ class UrgeWatchService : AccessibilityService() {
 
         val back = Button(this)
         back.text = "Back to my pause"
+        back.isAllCaps = false
+        back.setTextColor(Color.WHITE)
+        back.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+        back.background = android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(Color.parseColor("#8D80FF"), Color.parseColor("#6A5CE6")),
+        ).apply { cornerRadius = dp(25f).toFloat() }
+        back.setPadding(dp(28f), 0, dp(28f), 0)
+        back.minHeight = dp(50f)
         back.setOnClickListener {
             val active = state?.optJSONObject("activePause")
             launchGate(active?.optString("target", "") ?: "", active?.optString("hit", "") ?: "")
