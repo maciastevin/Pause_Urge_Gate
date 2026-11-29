@@ -147,6 +147,15 @@
   const mark = (size) => `<div class="mark ${size || ""}" aria-hidden="true"><i></i><i></i></div>`;
   const plural = (n, one, many) => n + " " + (n === 1 ? one : many);
   const isWide = () => window.matchMedia("(min-width: 900px)").matches;
+  let lastScreen = "";
+  /** Play the entrance animation only when moving to a different screen. */
+  function entered(key) {
+    if (key === lastScreen) return;
+    lastScreen = key;
+    $app.classList.add("enter");
+    clearTimeout(entered.t);
+    entered.t = setTimeout(() => $app.classList.remove("enter"), 600);
+  }
   const confetti = () => ["#7c6ff0", "#ffb38a", "#5ed3b3", "#f06fa8", "#ffd166"].map((c, i) => `<span class="confetti" style="left:${12 + i * 18}%;background:${c};animation-delay:${i * 80}ms"></span>`).join("");
 
   function targetName(ap) {
@@ -365,6 +374,7 @@
     Platform.setLocked(false);
     applyTheme();
     const n = statsNumbers();
+    entered("home");
     if (isWide()) {
       const nav = [["home", "Home"], ["watch", "Watch list"], ["settings", "Settings"], ["recent", "Recent pauses"]];
       const p = protectionInfo();
@@ -500,6 +510,7 @@
   function renderPause() {
     if (ui.path) return renderActivity();
     const ap = state.activePause;
+    entered("pause");
     if (isWide()) {
       $app.innerHTML = `<div class="dgate">
         <div class="between" style="flex-wrap:wrap">
@@ -578,6 +589,7 @@
 
   function renderActivity() {
     const p = ui.path;
+    entered("activity:" + p);
     $app.innerHTML = `<div class="screen" id="activity" style="gap:18px"></div>`;
     const el = document.getElementById("activity");
     ({ breathe: Breathe, affirmation: Affirmation, challenge: Challenge, cats: Cats })[p](el);
@@ -598,6 +610,7 @@
 
   function renderDone(ap) {
     view = "done";
+    entered("done");
     const practice = isPractice(ap.hit);
     const host = targetName(ap);
     const st = C.stats(state);
@@ -629,6 +642,7 @@
 
   function renderExited(url) {
     view = "exited";
+    entered("exited");
     $app.innerHTML = `<div class="screen center" style="padding-left:24px;padding-right:24px">
       <span class="big-em" aria-hidden="true">🌿</span>
       <h1 class="end-title">You're out.</h1>
@@ -648,14 +662,26 @@
     const phases = [["Breathe in", "In 4", 4], ["Hold", "Hold 2", 2], ["Let it go", "Out 4", 4]];
     const GOAL = 6;
     let i = 0, breaths = 0, t = null;
+    function updateProgress() {
+      const fin = breaths >= GOAL;
+      el.querySelectorAll(".dots i").forEach((d, k) => d.classList.toggle("on", k < breaths));
+      const count = el.querySelector(".js-count");
+      if (count) count.textContent = `${Math.min(breaths, GOAL)} of ${GOAL} breaths`;
+      if (fin && !el.querySelector('[data-p="breathe"]')) {
+        const msg = el.querySelector(".js-msg");
+        if (msg) msg.textContent = "Six slow breaths. Notice your shoulders?";
+        const card = el.querySelector(".js-card");
+        if (card) card.insertAdjacentHTML("beforeend", `<button class="btn mintsoft" data-act="pathdone" data-p="breathe">That helped ✓</button>`);
+      }
+    }
     function draw() {
       const fin = breaths >= GOAL;
       el.innerHTML = `${topbar()}
         <div class="orb-stage"><div class="glass orb-ring"><div class="orb"><span class="js-phase">${phases[i][0]}</span></div></div></div>
         <div class="phases">${phases.map((p, k) => `<span class="${k === i ? "on" : "glass"}">${p[1]}</span>`).join("")}</div>
-        <div class="glass card" style="display:flex;flex-direction:column;gap:10px;align-items:center">
-          <p style="margin:0;text-align:center;font-size:15px;line-height:1.5" class="sub">${fin ? "Six slow breaths. Notice your shoulders?" : "Follow the orb. Each breath takes the edge off a little more."}</p>
-          <div class="dots">${Array.from({ length: GOAL }, (_, k) => `<i class="${k < breaths ? "on" : ""}"></i>`).join("")}<span class="sub" style="margin-left:4px">${Math.min(breaths, GOAL)} of ${GOAL} breaths</span></div>
+        <div class="glass card js-card" style="display:flex;flex-direction:column;gap:10px;align-items:center">
+          <p style="margin:0;text-align:center;font-size:15px;line-height:1.5" class="sub js-msg">${fin ? "Six slow breaths. Notice your shoulders?" : "Follow the orb. Each breath takes the edge off a little more."}</p>
+          <div class="dots">${Array.from({ length: GOAL }, (_, k) => `<i class="${k < breaths ? "on" : ""}"></i>`).join("")}<span class="sub js-count" style="margin-left:4px">${Math.min(breaths, GOAL)} of ${GOAL} breaths</span></div>
           ${fin ? `<button class="btn mintsoft" data-act="pathdone" data-p="breathe">That helped ✓</button>` : ""}
         </div>`;
     }
@@ -665,11 +691,9 @@
         i = (i + 1) % phases.length;
         const label = el.querySelector(".js-phase");
         const pills = el.querySelectorAll(".phases span");
-        if (i === 0) draw();
-        else {
-          if (label) label.textContent = phases[i][0];
-          pills.forEach((s, k) => { s.className = k === i ? "on" : "glass"; });
-        }
+        if (label) label.textContent = phases[i][0];
+        pills.forEach((s, k) => { s.className = k === i ? "on" : "glass"; });
+        if (i === 0) updateProgress();
         step();
       }, phases[i][2] * 1000);
     }
@@ -826,54 +850,82 @@
 
   function Challenge(el) {
     const GOAL = 8;
-    let solved = 0, streak = 0, problem = makeProblem(1), entry = "", note = null, shake = false;
+    let solved = 0, streak = 0, problem = makeProblem(1), entry = "";
     const level = () => Math.min(4, 1 + Math.floor(solved / 2));
     const eyebrow = () => ["", "WARMING UP", "GETTING HARDER", "GETTING HARDER", "LAST STRETCH"][level()];
-    function draw() {
-      if (solved >= GOAL) {
-        el.innerHTML = `${topbar()}
-          <div class="mic-stage" style="text-align:center;position:relative;overflow:hidden">${confetti()}
-            <span class="big-em" aria-hidden="true">🏆</span>
-            <h1 class="h1">Challenge cleared.</h1>
-            <p class="lead" style="max-width:22rem">Eight problems, up to two-steppers. Your brain got its hit from finishing something hard instead.</p>
-            <button class="btn mintsoft" data-act="pathdone" data-p="challenge">Done ✓</button>
-          </div>`;
-        return;
-      }
+    const $ = (sel) => el.querySelector(sel);
+
+    // Built once; taps only update the pieces below, so the screen never flashes.
+    el.innerHTML = `${topbar()}
+      <div class="col" style="gap:10px">
+        <div class="between" style="align-items:baseline"><h1 class="h1">🧠 Challenge</h1><span class="sub js-count" style="font-size:14px;font-weight:600"></span></div>
+        <div class="steps" aria-hidden="true">${"<i></i>".repeat(GOAL)}</div>
+      </div>
+      <div class="glass problem-card">
+        <span class="eyebrow js-eyebrow" style="letter-spacing:2px"></span>
+        <div class="problem js-problem" aria-live="polite"></div>
+        <div class="answer js-answer" aria-label="Your answer"></div>
+        <span class="js-note small">No calculator. That's the point.</span>
+      </div>
+      <div class="keypad">${["1", "2", "3", "4", "5", "6", "7", "8", "9", "−", "0", "⌫"].map((t) => `<button class="glass" data-k="${t}" aria-label="${t === "⌫" ? "Delete" : t === "−" ? "Minus" : t}">${t}</button>`).join("")}</div>
+      <button class="btn primary block js-check" style="height:52px;border-radius:26px" data-k="check" disabled>Check answer</button>`;
+
+    function showEntry() {
+      const a = $(".js-answer");
+      a.textContent = entry || "your answer";
+      a.classList.toggle("empty", !entry);
+      $(".js-check").disabled = !entry || entry === "-";
+    }
+    function showProblem() {
+      $(".js-count").textContent = `Problem ${solved + 1} of ${GOAL}`;
+      $(".js-eyebrow").textContent = eyebrow();
+      $(".js-problem").textContent = problem.text;
+      el.querySelectorAll(".steps i").forEach((s, k) => { s.className = k < solved ? "done" : k === solved ? "cur" : ""; });
+    }
+    function showNote(ok, text) {
+      const n = $(".js-note");
+      n.className = "js-note chip-note " + (ok ? "ok" : "warm");
+      n.textContent = text;
+    }
+    function shake() {
+      const p = $(".js-problem");
+      p.classList.remove("shake");
+      void p.offsetWidth; // restart the animation
+      p.classList.add("shake");
+    }
+    function finish() {
       el.innerHTML = `${topbar()}
-        <div class="col" style="gap:10px">
-          <div class="between" style="align-items:baseline"><h1 class="h1">🧠 Challenge</h1><span class="sub" style="font-size:14px;font-weight:600">Problem ${solved + 1} of ${GOAL}</span></div>
-          <div class="steps" aria-hidden="true">${Array.from({ length: GOAL }, (_, k) => `<i class="${k < solved ? "done" : k === solved ? "cur" : ""}"></i>`).join("")}</div>
-        </div>
-        <div class="glass problem-card">
-          <span class="eyebrow" style="letter-spacing:2px">${eyebrow()}</span>
-          <div class="problem ${shake ? "shake" : ""}" aria-live="polite">${problem.text}</div>
-          <div class="answer ${entry ? "" : "empty"}" aria-label="Your answer">${entry ? esc(entry) : "your answer"}</div>
-          ${note ? `<span class="chip-note ${note.ok ? "ok" : "warm"}">${esc(note.t)}</span>` : `<span class="small">No calculator. That's the point.</span>`}
-        </div>
-        <div class="keypad">${["1", "2", "3", "4", "5", "6", "7", "8", "9", "−", "0", "⌫"].map((t) => `<button class="glass" data-k="${t}" aria-label="${t === "⌫" ? "Delete" : t === "−" ? "Minus" : t}">${t}</button>`).join("")}</div>
-        <button class="btn primary block" style="height:52px;border-radius:26px" data-k="check" ${entry && entry !== "-" ? "" : "disabled"}>Check answer</button>`;
-      shake = false;
+        <div class="mic-stage" style="text-align:center;position:relative;overflow:hidden">${confetti()}
+          <span class="big-em" aria-hidden="true">🏆</span>
+          <h1 class="h1">Challenge cleared.</h1>
+          <p class="lead" style="max-width:22rem">Eight problems, up to two-steppers. Your brain got its hit from finishing something hard instead.</p>
+          <button class="btn mintsoft" data-act="pathdone" data-p="challenge">Done ✓</button>
+        </div>`;
     }
     function press(k) {
+      if (solved >= GOAL) return;
+      if (k === "check") return check();
       if (k === "⌫") entry = entry.slice(0, -1);
       else if (k === "−") entry = entry.startsWith("-") ? entry.slice(1) : "-" + entry;
-      else if (k === "check") return check();
       else if (/^\d$/.test(k) && entry.replace("-", "").length < 5) entry += k;
-      draw();
+      showEntry();
     }
     function check() {
       if (!entry || entry === "-") return;
       if (Number(entry) === problem.answer) {
         solved++; streak++;
-        note = { ok: true, t: streak >= 2 ? `Last one right · ${streak} in a row` : "Last one right" };
+        entry = "";
+        if (solved >= GOAL) return finish();
         problem = makeProblem(level());
+        showProblem();
+        showNote(true, streak >= 2 ? `Last one right · ${streak} in a row` : "Last one right");
       } else {
-        streak = 0; shake = true;
-        note = { ok: false, t: "Not quite. Slow down and work it through." };
+        streak = 0;
+        entry = "";
+        shake();
+        showNote(false, "Not quite. Slow down and work it through.");
       }
-      entry = "";
-      draw();
+      showEntry();
     }
     el.addEventListener("click", (e) => { const b = e.target.closest("[data-k]"); if (b && !b.disabled) press(b.getAttribute("data-k")); });
     const onKey = (e) => {
@@ -886,31 +938,36 @@
       e.preventDefault();
     };
     document.addEventListener("keydown", onKey);
-    draw();
+    showProblem();
+    showEntry();
     activityCleanup = () => document.removeEventListener("keydown", onKey);
   }
 
   function Cats(el) {
     let idx = 0, seen = 1;
-    function draw() {
+    const left = remaining();
+    el.innerHTML = `
+      <div class="topbar"><button class="glass icon-btn" aria-label="Back to choices" data-act="allpaths">${ICON.back}</button><span class="glass pill js-left-pill">${left ? clock(left) + " left" : "Time's up"}</span><span class="spacer"></span></div>
+      <section class="glass" style="border-radius:30px;padding:18px;display:flex;flex-direction:column;gap:14px">
+        <div class="between"><h1 class="h1" style="font-size:22px">🐱 Funny cats</h1><button class="btn ghost sm" data-act="allpaths">← All options</button></div>
+        <div class="cat-art">${CAT_SVG}</div>
+        <p class="js-line" style="margin:0;font-size:16px;font-weight:500;line-height:1.5;text-align:center" aria-live="polite"></p>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:10px">
+          <button class="btn pink" style="width:240px;height:52px;border-radius:26px;font-size:17px" data-c="more">Another one 😹</button>
+          <button class="btn mintsoft js-smile" style="width:240px;height:48px;border-radius:24px;font-size:15px" data-act="pathdone" data-p="cats"></button>
+        </div>
+      </section>
+      ${lockOrGo()}`;
+    function update() {
       const l = CAT_LINES[idx % CAT_LINES.length];
       const ready = seen >= 3;
-      const left = remaining();
-      el.innerHTML = `
-        <div class="topbar"><button class="glass icon-btn" aria-label="Back to choices" data-act="allpaths">${ICON.back}</button><span class="glass pill js-left-pill">${left ? clock(left) + " left" : "Time's up"}</span><span class="spacer"></span></div>
-        <section class="glass" style="border-radius:30px;padding:18px;display:flex;flex-direction:column;gap:14px">
-          <div class="between"><h1 class="h1" style="font-size:22px">🐱 Funny cats</h1><button class="btn ghost sm" data-act="allpaths">← All options</button></div>
-          <div class="cat-art">${CAT_SVG}</div>
-          <p style="margin:0;font-size:16px;font-weight:500;line-height:1.5;text-align:center" aria-live="polite">${l[0]} ${esc(l[1])}</p>
-          <div style="display:flex;flex-direction:column;align-items:center;gap:10px">
-            <button class="btn pink" style="width:240px;height:52px;border-radius:26px;font-size:17px" data-c="more">Another one 😹</button>
-            <button class="btn mintsoft" style="width:240px;height:48px;border-radius:24px;font-size:15px" data-act="pathdone" data-p="cats" ${ready ? "" : "disabled"}>${ready ? "Okay, I'm smiling ✓" : `Smile first (${Math.min(seen, 3)}/3) 😊`}</button>
-          </div>
-        </section>
-        ${lockOrGo()}`;
+      el.querySelector(".js-line").textContent = l[0] + " " + l[1];
+      const b = el.querySelector(".js-smile");
+      b.disabled = !ready;
+      b.textContent = ready ? "Okay, I'm smiling ✓" : `Smile first (${Math.min(seen, 3)}/3) 😊`;
     }
-    el.addEventListener("click", (e) => { if (e.target.closest('[data-c="more"]')) { idx++; seen++; draw(); } });
-    draw();
+    el.addEventListener("click", (e) => { if (e.target.closest('[data-c="more"]')) { idx++; seen++; update(); } });
+    update();
     activityCleanup = null;
   }
 

@@ -325,7 +325,8 @@ input[type="range"].slider::-moz-range-thumb { width: 16px; height: 16px; border
 @keyframes confetti { from { transform: translateY(-20px) rotate(0); opacity: 1; } to { transform: translateY(260px) rotate(540deg); opacity: 0; } }
 
 @keyframes fadeUp { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-.screen > *, .dgate > *, .desk-main > * { animation: fadeUp 0.35s ease both; }
+/* entrance plays only when arriving on a new screen (JS adds .enter briefly) */
+.enter .screen > *, .enter .dgate > *, .enter .desk-main > *, .enter.screen > * { animation: fadeUp 0.35s ease both; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
