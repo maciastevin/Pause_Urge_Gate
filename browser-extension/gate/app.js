@@ -462,7 +462,7 @@
   function lockOrGo() {
     const left = remaining();
     return left
-      ? `<div class="glass lockbar js-lock">${ICON.lock}<span>Locked until the pause ends · <span class="js-left num">${clock(left)}</span></span></div>`
+      ? `<div class="glass lockbar js-lock"><span aria-hidden="true">🔒</span><span>Locked until the pause ends · <span class="js-left num">${clock(left)}</span></span></div>`
       : `<button class="btn primary block js-lock" data-act="letmego">The urge passed — let me go ✓</button>`;
   }
 

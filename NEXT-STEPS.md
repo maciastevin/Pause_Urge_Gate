@@ -1,13 +1,31 @@
 # Pause — status and next steps
 
-_Last updated: 2026-11-28 (evening) — **Pause 2.0** brand redesign released_
+_Last updated: 2026-11-28 (evening) — **Pause 2.0** brand redesign released (build 10+)_
+
+**Launch target: Mon 12/28/2026.** Day-by-day dev & test schedule: https://claude.ai/artifact/99rmjPVxGg81v9YgXJ5Ayr
+Critical path: Google Play closed test (12 testers × 14 continuous days, required for new personal accounts) must start by 12/1; Apple Family Controls (Distribution) request should go in this week (approval takes days to a month+). Launch fallbacks: Windows = browser extension (Chrome/Edge); iOS = Safari Web Extension if Screen Time approval is late; Android = direct APK if Play isn't approved.
+
+## Brand & UI ("Liquid glass")
+
+Design canvas — brand sheet; phone: pause screen, Breathe, Affirmation, Challenge, Funny cats, You're out, Home; desktop: pause screen, home & settings, Mac menu bar: https://claude.ai/artifact/KUqasAfZeqHzQYYBGg5pbi
+**Pause 2.0 implements this canvas** (shared UI in `browser-extension/gate/`; tokens at the top of `app.css`; windows ≥900px get the desktop layouts).
+- **Look (owner loves it, keep it):** the shipped liquid-glass style is the brand. Frosted white cards (≈55% white, blur, soft lavender shadow) over a lavender → peach → mint wash, Sora bold headings, pill buttons. Same look on the pause screen and home.
+- **Emoji stay (owner prefers them — more playful and inviting):** 🌬️ Breathe, 🎙️ Affirmation, 🧠 Challenge, 🐱 Funny cats, 🚨 Emergency exit, 🌿 You're out, 🔒 locked bar.
+- **Funny cats:** keep the app's current generated cats — cartoon cats in dreamy lavender/space scenes (e.g. headphone cat with planets and music notes) + a cat fact, pink "Another one 😹" and mint "Smile first (1/3)" buttons. Owner prefers these to any other cat style.
+- **Name/mark:** "Pause" in Sora; mark = rounded tile or circle with two rounded pause bars. Tagline: *Ride out the urge. It always passes.*
+- **Colors:** Lavender #7c6ff0 (brand), Deep lavender #5b4dd6 / #3f33a8 (text-on-glass links, buttons), Peach #ffb38a, Pink #e5609f (cats button), Mint #2fbfa0 (wins; #1f8a72 for small marks), Exit red #d93a3f (Emergency Exit only), Ink #221d33. Dusk #17142a only for a dark mode.
+- **Contrast:** ✅ done in 2.0 — secondary text #3a3452–#4a4466; pale buttons use deep lavender / deep mint text.
+- **Discretion:** ✅ done in 2.0 — watch list hidden by default with a Show button; recent pauses say "Watched site / Watched app / Practice".
+- **Desktop:** ✅ pause screen = headline + timer left, four big tiles right, keys 1–4 pick an activity, Esc = emergency exit; sidebar home with settings. 🟡 Mac menu bar is a standard menu ("I feel an urge — pause me now", Open/Watch list/Settings…), not yet the glass panel with protection switch and stats from the canvas.
+- **Voice:** calm friend, no shame. "This will pass", "Pick a way through", "Nothing here is judging you". Never "Blocked", "Access denied", "You failed".
+- **Principles:** a pause, not a wall (four ways through + exit); count wins, not slips (lead with pauses taken; a pause you exited still counts as catching the urge); quiet by default (slow motion, reduced-motion respected).
 
 ## Where things stand
 
 | Piece | Status | Get it |
 | --- | --- | --- |
-| **Mac app** (`mac/`) | ✅ v1.0.4 tested by owner on macOS + Vivaldi (sites caught, lock held). **v2.0.0** (search catching + brand redesign) **not yet tested**. | Release `Pause-mac.zip` |
-| **Android app** (`android/`) | 🟡 v1.1.0 tested 11/28: worked, but searches weren't caught and Back/Recents still worked mid-pause. Fixed in v1.2.0; **v2.0.0** adds the brand redesign. **Not yet tested.** | `releases/latest/download/Pause.apk` |
+| **Mac app** (`mac/`) | ✅ v1.0.4 tested by owner on macOS + Vivaldi (sites caught, lock held). **v2.0.0** (search catching + brand redesign, brand icon & menu) **not yet tested**. | Release `Pause-mac.zip` |
+| **Android app** (`android/`) | 🟡 v1.1.0 tested 11/28: worked, but searches weren't caught and Back/Recents still worked mid-pause. Fixed in v1.2.0. Glass look confirmed on phone 11/28 — owner likes it. **v2.0.0** (brand redesign, new launcher icon, Dusk pause cover) **not yet tested**. | `releases/latest/download/Pause.apk` |
 | **Browser extension** (`browser-extension/`) | ✅ v2.0.0 verified in headless Chrome. Works in Chrome/Edge/Brave/Arc/Vivaldi via Load unpacked. | Release `Pause-browser-extension.zip` |
 | **iPhone / iPad** | ❌ Not started. | — |
 
@@ -19,41 +37,36 @@ pkill -x Pause; cd /tmp && curl -sL -o Pause-mac.zip https://github.com/maciaste
 ```
 Debug: `cat ~/Library/Logs/Pause.log`; crash reports in `~/Library/Logs/DiagnosticReports/Pause-*.ips`.
 
-## Design source
-The UI follows the **"Pause — Brand & App Design"** canvas (Claude Design artifact): Dusk palette
-(Dusk #17142a, Mist #f7f6fc, Lavender #7c6ff0, Deep lavender #5b4dd6, Peach #ffb38a, Mint #2fbfa0,
-Exit red #d93a3f), Sora type, frosted glass over the lavender-peach-mint wash, calm no-shame voice.
-Tokens live at the top of `browser-extension/gate/app.css`. Wide windows (≥900px) get the desktop layouts.
-
 ## Next steps (in order)
 
-0. **Look over Pause 2.0** on each device against the design canvas (light + dark, Appearance
-   setting, desktop layout on the Mac, new icons, Mac menu-bar menu, Android pause cover).
-1. **Test Android v2.0.0** (install the APK over the old one):
+1. **Look over Pause 2.0** on each device against the design canvas: light + dark, the new
+   Appearance setting (Auto/Light/Dark), desktop layout on the Mac, new icons, Mac menu, Android pause cover.
+2. **Test Android v2.0.0** (install the APK over the old one):
    - Search for a watched word in Chrome, the Google app, X or YouTube → a pause should start.
      A search like "how to quit porn" should *not* trigger it.
    - Turn on **App pinning** (Settings › Security › App pinning, ideally with "Ask for PIN
      before unpinning"), then turn on **Strict lock** in Pause settings. During a pause,
      Back / Home / Recents should do nothing.
-   - Without Strict lock: pressing Home/Recents mid-pause should show the dark cover instantly.
+   - Without Strict lock: pressing Home/Recents mid-pause should show the "Still pausing" cover instantly.
    - Watched apps (X, Reddit…) should start a pause when opened.
    - Debug: `adb logcat | grep -i pause` with the phone on USB.
-2. **Test Mac v2.0.0** — Google search for a watched word in Vivaldi/Safari → pause. Check the
-   new glass look in light and dark mode. Install/update with the one-liner above.
-3. **Move development to Claude Code on the Mac** — it can build, run, read logs and crash
+3. **Test Mac v2.0.0** — Google search for a watched word in Vivaldi/Safari → pause. Try keys 1–4
+   and Esc on the pause screen. Install/update with the one-liner above.
+4. **Move development to Claude Code on the Mac** — it can build, run, read logs and crash
    reports directly. `git clone https://github.com/maciastevin/Pause_Urge_Gate && cd Pause_Urge_Gate && claude`
-4. **Mac polish**
+5. **Mac polish**
+   - Menu-bar glass panel from the canvas (protection switch, stats, "pause me now").
    - Search boxes inside Mac apps aren't watched (only browser addresses/search URLs).
    - Firefox isn't covered (no AppleScript). Option: Accessibility API to read the address bar.
    - Watched *apps* on Mac (like Android's list) — watch frontmost bundle id.
    - Signing + notarization (Apple Developer account, $99/yr) so Automation permission
      survives updates and Gatekeeper stops warning.
-5. **Shared stats** — Mac app, extension and phone keep separate stats/fall timers.
+6. **Shared stats** — Mac app, extension and phone keep separate stats/fall timers.
    Decide: keep separate, or sync (needs a small backend or iCloud/Drive file).
-6. **iPhone / iPad** — needs Xcode + Apple Developer account + FamilyControls
+7. **iPhone / iPad** — needs Xcode + Apple Developer account + FamilyControls
    (Screen Time) entitlement request to Apple (takes days–weeks; apply early).
    Reuse `browser-extension/gate/` as the UI in a WKWebView.
-7. **Sell it ($5 one-time)** — Play Store: accessibility-service apps need a policy
+8. **Sell it ($5 one-time)** — Play Store: accessibility-service apps need a policy
    declaration + video; Mac: notarized download (Gumroad/Lemon Squeezy) or Mac App Store
    (App Store requires sandboxing — would need a different blocking approach).
 
@@ -70,10 +83,9 @@ Tokens live at the top of `browser-extension/gate/app.css`. Wide windows (≥900
   mid-pause). Phone/dialer stays reachable.
 - Android can't fully disable Back/Home/Recents for a normal app; **Strict lock** uses Android
   screen pinning (user can still unpin deliberately by holding Back + Recents; a PIN makes that harder).
-- Look: brand glass from the design canvas (falls back to solid tiles with Reduce Transparency).
-- Watch list is hidden by default for privacy; recent pauses say "Watched site/app", not the address.
-- Breathe is six 4-2-4 breaths (per the design board); Challenge accepts the on-screen keypad or keyboard.
-- Mac pause screen shortcuts: 1–4 pick a way through, Esc = Emergency exit.
+- Breathe is six 4-2-4 breaths (per the design board); Challenge takes the on-screen keypad or keyboard;
+  Affirmation highlights words as they're heard, with "Type it instead" as the no-mic path.
+- Glass falls back to solid tiles when the system asks for reduced transparency; motion stops with reduced motion.
 
 ## Code map
 - `browser-extension/gate/` — the shared pause UI + `core.js` logic (single source of truth;
