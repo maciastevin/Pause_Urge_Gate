@@ -46,10 +46,18 @@ abstract class WebActivity : ComponentActivity() {
     private fun strictLockEnabled(): Boolean =
         PauseStore.parsed(this)?.optJSONObject("settings")?.optBoolean("strictLock", false) == true
 
+    /** When Strict lock last asked Android to pin; pinning briefly pauses the screen. */
+    private var pinRequestedAt = 0L
+
     fun applyLock(value: Boolean) {
         locked = value
         try {
-            if (value && strictLockEnabled()) startLockTask() else if (!value) stopLockTask()
+            if (value && strictLockEnabled()) {
+                pinRequestedAt = android.os.SystemClock.elapsedRealtime()
+                startLockTask()
+            } else if (!value) {
+                stopLockTask()
+            }
         } catch (e: Exception) {
             // pinning unavailable or not active
         }
@@ -57,12 +65,24 @@ abstract class WebActivity : ComponentActivity() {
 
     override fun onPause() {
         super.onPause()
-        if (locked && !requestingPermission && !isFinishing) UrgeWatchService.instance?.coverNow()
+        UrgeWatchService.gateInFront = false
+        val pinning = android.os.SystemClock.elapsedRealtime() - pinRequestedAt < 5000
+        if (locked && !requestingPermission && !isFinishing && !pinning) UrgeWatchService.instance?.coverNow()
     }
 
     override fun onResume() {
         super.onResume()
+        UrgeWatchService.gateInFront = true
         UrgeWatchService.instance?.uncover()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // Back in front (e.g. after the pinning message): make sure no cover is left on top.
+        if (hasFocus) {
+            UrgeWatchService.gateInFront = true
+            UrgeWatchService.instance?.uncover()
+        }
     }
 
     private val micPermission =

@@ -1,6 +1,7 @@
 package app.pause.urgegate
 
 import android.accessibilityservice.AccessibilityService
+import android.app.ActivityManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -41,7 +42,9 @@ class UrgeWatchService : AccessibilityService() {
         override fun run() {
             if (blocker == null) return
             val active = state?.optJSONObject("activePause")
-            if (active == null || active.optDouble("endsAt", 0.0) <= System.currentTimeMillis().toDouble()) {
+            if (active == null || active.optDouble("endsAt", 0.0) <= System.currentTimeMillis().toDouble() ||
+                gateInFront || inLockTask()
+            ) {
                 hideBlocker()
             } else {
                 handler.postDelayed(this, 2000)
@@ -217,9 +220,18 @@ class UrgeWatchService : AccessibilityService() {
 
     fun uncover() = hideBlocker()
 
+    /** True while Strict lock has the pause pinned: pinning already blocks everything. */
+    private fun inLockTask(): Boolean = try {
+        (getSystemService(ACTIVITY_SERVICE) as ActivityManager).lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE
+    } catch (e: Exception) {
+        false
+    }
+
     /** Full-screen cover drawn above every app while a pause runs. */
     private fun showBlocker() {
         if (blocker != null) return
+        // Never cover the pause screen itself, and never stack a cover on top of a pinned pause.
+        if (gateInFront || inLockTask()) return
         val wm = getSystemService(WINDOW_SERVICE) as WindowManager
         val dp = { v: Float -> TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, resources.displayMetrics).toInt() }
 
@@ -260,6 +272,8 @@ class UrgeWatchService : AccessibilityService() {
         back.setPadding(dp(28f), 0, dp(28f), 0)
         back.minHeight = dp(50f)
         back.setOnClickListener {
+            // Always clear the cover first, so this button can never leave you stuck.
+            hideBlocker()
             val active = state?.optJSONObject("activePause")
             launchGate(active?.optString("target", "") ?: "", active?.optString("hit", "") ?: "")
         }
@@ -317,6 +331,10 @@ class UrgeWatchService : AccessibilityService() {
     companion object {
         @Volatile
         var instance: UrgeWatchService? = null
+
+        /** Set by the pause/home screens while they are on screen. */
+        @Volatile
+        var gateInFront = false
 
         private fun chromium(pkg: String) = pkg to listOf("$pkg:id/url_bar")
 
