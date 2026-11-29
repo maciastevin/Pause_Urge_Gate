@@ -177,6 +177,14 @@ abstract class WebActivity : ComponentActivity() {
         }
     }
 
+    fun stopListening() {
+        try {
+            recognizer?.cancel()
+        } catch (e: Exception) {
+            // already stopped
+        }
+    }
+
     fun startListening() {
         if (!hasMic()) {
             pendingListen = true
@@ -193,7 +201,12 @@ abstract class WebActivity : ComponentActivity() {
             }
 
             override fun onError(error: Int) {
-                val code = if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) "denied" else "error"
+                val code = when (error) {
+                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "denied"
+                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "nomatch"
+                    SpeechRecognizer.ERROR_CLIENT -> "cancelled"
+                    else -> "error"
+                }
                 js("window.__pauseSpeechError && window.__pauseSpeechError('$code')")
             }
 
@@ -202,13 +215,17 @@ abstract class WebActivity : ComponentActivity() {
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() {}
-            override fun onPartialResults(partialResults: Bundle?) {}
+            override fun onPartialResults(partialResults: Bundle?) {
+                val text = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: return
+                js("window.__pauseSpeechPartial && window.__pauseSpeechPartial(${JSONObject.quote(text)})")
+            }
             override fun onEvent(eventType: Int, params: Bundle?) {}
         })
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US")
             .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
         r.startListening(intent)
     }
 
@@ -289,6 +306,11 @@ abstract class WebActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+
+        @JavascriptInterface
+        fun stopListening() {
+            runOnUiThread { this@WebActivity.stopListening() }
         }
 
         @JavascriptInterface

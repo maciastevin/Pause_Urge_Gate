@@ -24,6 +24,7 @@
         protectionOn: () => !!N.isProtectionOn(),
         openProtection: () => N.openProtectionSettings(),
         nativeListen: N.canListen && N.canListen() ? () => N.listen() : null,
+        stopListen: N.stopListening ? () => N.stopListening() : null,
         practice: mac && N.practice ? () => N.practice() : null,
         openHome: mac && N.openHome ? () => N.openHome() : null,
         onChange: mac ? (fn) => { window.__pauseOnChange = fn; } : null,
@@ -706,108 +707,162 @@
     const custom = state.settings.customAffirmation.trim();
     const list = custom ? [custom].concat(AFFIRMATIONS) : AFFIRMATIONS;
     const GOAL = 3;
-    const a = { idx: custom ? 0 : Math.floor(Math.random() * list.length), said: 0, listening: false, heard: new Set(), feedback: "", typing: false, typed: "", aloud: false };
+    const a = { idx: custom ? 0 : Math.floor(Math.random() * list.length), said: 0, listening: false, stopping: false, heard: new Set(), typing: false, typed: "", aloud: false };
     let rec = null;
     const current = () => list[a.idx % list.length];
     const words = () => current().split(/\s+/);
+    const $ = (sel) => el.querySelector(sel);
 
-    function markHeard(transcript) {
-      const said = new Set(norm(transcript));
-      words().forEach((w, k) => { const n = norm(w)[0]; if (n && said.has(n)) a.heard.add(k); });
-    }
-    function advance() {
-      a.said++; a.idx++; a.heard = new Set(); a.typed = ""; a.aloud = false;
-      a.feedback = a.said >= GOAL ? "" : "That one's in. 💪 Here's the next.";
-      draw();
-    }
-    function finalResult(transcript) {
-      a.listening = false;
-      markHeard(transcript);
-      if (wordMatch(current(), transcript) >= 0.55) advance();
-      else { a.feedback = "I heard you, but not quite all the words. Once more, nice and clear."; draw(); }
-    }
-    function micFail(msg) { a.listening = false; a.typing = true; a.feedback = msg; draw(); }
-
-    window.__pauseSpeech = (t) => finalResult(String(t || ""));
-    window.__pauseSpeechError = (code) => micFail(code === "denied"
-      ? "The mic is off for Pause. No problem: the typed version counts just the same."
-      : "Couldn't hear that. Try again, or type it instead.");
-
-    function listen() {
-      if (a.listening) { try { rec && rec.stop(); } catch (e) { /* ignore */ } return; }
-      if (Platform.nativeListen) {
-        a.listening = true; a.feedback = ""; draw();
-        Platform.nativeListen();
-        return;
-      }
-      const Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!Ctor) return micFail("This window can't listen for your voice. Type it instead; it counts just the same.");
-      rec = new Ctor();
-      rec.lang = "en-US"; rec.interimResults = true; rec.continuous = false;
-      rec.onresult = (e) => {
-        let text = "", final = false;
-        for (let k = 0; k < e.results.length; k++) { text += e.results[k][0].transcript + " "; if (e.results[k].isFinal) final = true; }
-        if (final) finalResult(text);
-        else { markHeard(text); paintWords(); }
-      };
-      rec.onend = () => { if (a.listening) { a.listening = false; draw(); } };
-      rec.onerror = (e) => {
-        const err = e && e.error;
-        if (err === "not-allowed" || err === "service-not-allowed" || err === "audio-capture") micFail("The mic is blocked for this window. Type it instead; it counts just the same.");
-        else if (err !== "aborted" && err !== "no-speech") micFail("Couldn't hear that. Try again, or type it instead.");
-        else { a.listening = false; draw(); }
-      };
-      a.listening = true; a.feedback = ""; draw();
-      try { rec.start(); } catch (err) { a.listening = false; draw(); }
-    }
-    function paintWords() {
-      el.querySelectorAll(".words span").forEach((s, k) => s.classList.toggle("heard", a.heard.has(k)));
-      const st = el.querySelector(".js-heard");
-      if (st && a.listening) st.textContent = `Listening… ${a.heard.size} of ${words().length} words heard`;
-    }
-    function checkTyped() {
-      if (wordMatch(current(), a.typed) >= 0.8) advance();
-      else { a.feedback = "Not quite. Type it word for word; feeling each word is the point."; draw(); }
-    }
-
-    function draw() {
-      if (a.said >= GOAL) {
-        el.innerHTML = `${topbar()}
-          <div class="mic-stage" style="text-align:center">
-            <span class="big-em" aria-hidden="true">💜</span>
-            <h1 class="h1">Three times, out loud.</h1>
-            <p class="lead" style="max-width:20rem">That's not nothing. That's you, choosing.</p>
-            <button class="btn mintsoft" data-act="pathdone" data-p="affirmation">Done ✓</button>
-          </div>`;
-        return;
-      }
-      const ws = words();
-      el.innerHTML = `${topbar()}
-        <div class="col" style="gap:4px">
-          <div class="between"><h1 class="h1">🎙️ Say it out loud</h1><span class="sub" style="font-weight:600">${a.said + 1} of ${GOAL}</span></div>
-          <p class="lead" style="color:var(--dim)">Read it slowly. Mean it a little more each time.</p>
-        </div>
-        <div class="glass words">${ws.map((w, k) => `<span class="${a.heard.has(k) ? "heard" : ""}">${esc(w)}</span>`).join("")}</div>
-        ${a.typing ? `
-        <div class="glass nomic">
-          <label class="check"><input type="checkbox" data-a="aloud" ${a.aloud ? "checked" : ""}/> I read the words above out loud, for real</label>
-          <button class="btn mintsoft block" data-a="count" ${a.aloud ? "" : "disabled"}>Count it ✓</button>
-          <span class="small" style="text-align:center">or type it word for word</span>
-          <input class="field" data-a="typed" placeholder="Type the words above…" value="${esc(a.typed)}" autocomplete="off" aria-label="Type the affirmation" />
-          <button class="btn primary sm block" data-a="check">Check my typing</button>
-          ${a.feedback ? `<span class="small" style="color:var(--link);font-weight:600;text-align:center">${esc(a.feedback)}</span>` : ""}
-        </div>
-        <button class="linkish" data-a="voice" style="align-self:center">Use my voice instead</button>` : `
+    // Built once. After this, taps only touch the pieces that change, so nothing flashes.
+    el.innerHTML = `${topbar()}
+      <div class="col" style="gap:4px">
+        <div class="between"><h1 class="h1">🎙️ Say it out loud</h1><span class="sub js-said" style="font-weight:600"></span></div>
+        <p class="lead" style="color:var(--dim)">Read it slowly. Mean it a little more each time.</p>
+      </div>
+      <div class="glass words js-words"></div>
+      <div class="js-voice" style="display:flex;flex-direction:column;gap:14px;flex:1">
         <div class="mic-stage">
-          <div class="mic ${a.listening ? "on" : ""}"><span class="ring"></span><button data-a="listen" aria-label="${a.listening ? "Stop listening" : "Start listening"}">${ICON.mic}</button></div>
+          <div class="mic js-mic"><span class="ring"></span><button data-a="listen" aria-label="Start listening">${ICON.mic}</button></div>
           <div class="levels" aria-hidden="true">${"<i></i>".repeat(9)}</div>
-          <span class="js-heard" style="font-size:15px;font-weight:600;text-align:center">${a.listening ? `Listening… ${a.heard.size} of ${ws.length} words heard` : a.feedback || "Tap the mic and read it out loud"}</span>
+          <span class="js-status" style="font-size:15px;font-weight:600;text-align:center" aria-live="polite"></span>
         </div>
         <div class="glass between" style="border-radius:22px;padding:14px 16px">
           <span class="sub">Can't talk right now?</span>
           <button class="btn soft sm" data-a="type">Type it instead</button>
-        </div>`}
-        <p class="caption" style="font-size:11px">Your voice is checked on this device. Pause doesn't upload or keep it.</p>`;
+        </div>
+      </div>
+      <div class="js-typing" style="display:none;flex-direction:column;gap:10px">
+        <div class="glass nomic">
+          <label class="check"><input type="checkbox" data-a="aloud"/> I read the words above out loud, for real</label>
+          <button class="btn mintsoft block" data-a="count" disabled>Count it ✓</button>
+          <span class="small" style="text-align:center">or type it word for word</span>
+          <input class="field" data-a="typed" placeholder="Type the words above…" autocomplete="off" aria-label="Type the affirmation" />
+          <button class="btn primary sm block" data-a="check">Check my typing</button>
+          <span class="small js-tfeedback" style="color:var(--link);font-weight:600;text-align:center" aria-live="polite"></span>
+        </div>
+        <button class="linkish" data-a="voice" style="align-self:center">Use my voice instead</button>
+      </div>
+      <p class="caption" style="font-size:11px">Your voice is checked on this device. Pause doesn't upload or keep it.</p>`;
+
+    function showWords() {
+      $(".js-words").innerHTML = words().map((w, k) => `<span class="${a.heard.has(k) ? "heard" : ""}">${esc(w)}</span>`).join("");
+      $(".js-said").textContent = `${Math.min(a.said + 1, GOAL)} of ${GOAL}`;
+    }
+    function paintHeard() {
+      el.querySelectorAll(".js-words span").forEach((s, k) => s.classList.toggle("heard", a.heard.has(k)));
+    }
+    function setStatus(text) {
+      const st = $(".js-status");
+      if (st) st.textContent = text;
+    }
+    function showMic() {
+      $(".js-mic").classList.toggle("on", a.listening);
+      $('[data-a="listen"]').setAttribute("aria-label", a.listening ? "Stop listening" : "Start listening");
+      if (a.listening) setStatus(`Listening… ${a.heard.size} of ${words().length} words heard`);
+    }
+    function showMode() {
+      $(".js-voice").style.display = a.typing ? "none" : "flex";
+      $(".js-typing").style.display = a.typing ? "flex" : "none";
+      if (a.typing) {
+        const box = $('[data-a="aloud"]'); box.checked = a.aloud;
+        $('[data-a="count"]').disabled = !a.aloud;
+        $('[data-a="typed"]').value = a.typed;
+      }
+    }
+    function markHeard(transcript) {
+      const said = new Set(norm(transcript));
+      words().forEach((w, k) => { const n = norm(w)[0]; if (n && said.has(n)) a.heard.add(k); });
+    }
+    function finish() {
+      stopListening(true);
+      el.innerHTML = `${topbar()}
+        <div class="mic-stage" style="text-align:center">
+          <span class="big-em" aria-hidden="true">💜</span>
+          <h1 class="h1">Three times, out loud.</h1>
+          <p class="lead" style="max-width:20rem">That's not nothing. That's you, choosing.</p>
+          <button class="btn mintsoft" data-act="pathdone" data-p="affirmation">Done ✓</button>
+        </div>`;
+    }
+    function advance() {
+      a.said++; a.idx++; a.heard = new Set(); a.typed = ""; a.aloud = false;
+      if (a.said >= GOAL) return finish();
+      showWords();
+      showMode();
+      setStatus("That one's in. 💪 Here's the next. Tap the mic when you're ready.");
+      const tf = $(".js-tfeedback"); if (tf) tf.textContent = "That one's in. 💪";
+    }
+    function finalResult(transcript) {
+      a.listening = false;
+      markHeard(transcript);
+      paintHeard();
+      if (wordMatch(current(), transcript) >= 0.55) return advance();
+      showMic();
+      setStatus("I heard you, but not quite all the words. Tap the mic and try once more.");
+    }
+    /** Mic can't be used at all (blocked or missing): switch to the typed version. */
+    function micUnavailable(msg) {
+      a.listening = false;
+      showMic();
+      a.typing = true;
+      showMode();
+      $(".js-tfeedback").textContent = msg;
+    }
+    /** Listening ended without a usable result: stay on the mic, just say so. */
+    function didntCatch() {
+      a.listening = false;
+      showMic();
+      setStatus("Didn't catch that. Tap the mic and try again.");
+    }
+
+    window.__pauseSpeech = (t) => { if (!a.stopping) finalResult(String(t || "")); };
+    window.__pauseSpeechPartial = (t) => { if (a.listening) { markHeard(String(t || "")); paintHeard(); showMic(); } };
+    window.__pauseSpeechError = (code) => {
+      if (a.stopping) { a.stopping = false; return; }
+      if (code === "denied" || code === "unavailable") micUnavailable("The mic is off for Pause. No problem: the typed version counts just the same.");
+      else didntCatch();
+    };
+
+    function stopListening(quiet) {
+      a.stopping = true;
+      a.listening = false;
+      try { rec && rec.abort(); } catch (e) { /* ignore */ }
+      if (Platform.stopListen) Platform.stopListen();
+      if (!quiet) { showMic(); setStatus("Mic off. Tap it when you're ready."); }
+      setTimeout(() => { a.stopping = false; }, 800);
+    }
+
+    function listen() {
+      if (a.listening) return stopListening(false);
+      a.stopping = false;
+      if (Platform.nativeListen) {
+        a.listening = true; showMic();
+        Platform.nativeListen();
+        return;
+      }
+      const Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!Ctor) return micUnavailable("This window can't listen for your voice. Type it instead; it counts just the same.");
+      rec = new Ctor();
+      rec.lang = "en-US"; rec.interimResults = true; rec.continuous = false;
+      rec.onresult = (e) => {
+        if (a.stopping) return;
+        let text = "", final = false;
+        for (let k = 0; k < e.results.length; k++) { text += e.results[k][0].transcript + " "; if (e.results[k].isFinal) final = true; }
+        if (final) finalResult(text);
+        else { markHeard(text); paintHeard(); showMic(); }
+      };
+      rec.onend = () => { if (a.listening && !a.stopping) didntCatch(); };
+      rec.onerror = (e) => {
+        if (a.stopping) return;
+        const err = e && e.error;
+        if (err === "not-allowed" || err === "service-not-allowed" || err === "audio-capture") micUnavailable("The mic is blocked for this window. Type it instead; it counts just the same.");
+        else if (err !== "aborted") didntCatch();
+      };
+      a.listening = true; showMic();
+      try { rec.start(); } catch (err) { didntCatch(); }
+    }
+    function checkTyped() {
+      if (wordMatch(current(), a.typed) >= 0.8) advance();
+      else $(".js-tfeedback").textContent = "Not quite. Type it word for word; feeling each word is the point.";
     }
 
     el.addEventListener("click", (e) => {
@@ -815,20 +870,24 @@
       if (!b) return;
       const k = b.getAttribute("data-a");
       if (k === "listen") listen();
-      else if (k === "type") { try { rec && rec.abort(); } catch (x) { /* ignore */ } a.listening = false; a.typing = true; a.feedback = ""; draw(); }
-      else if (k === "voice") { a.typing = false; a.feedback = ""; draw(); }
+      else if (k === "type") { stopListening(true); a.typing = true; $(".js-tfeedback").textContent = ""; showMode(); }
+      else if (k === "voice") { a.typing = false; showMode(); showMic(); setStatus("Tap the mic and read it out loud"); }
       else if (k === "count" && a.aloud) advance();
       else if (k === "check") checkTyped();
     });
     el.addEventListener("change", (e) => {
-      if (e.target.matches('[data-a="aloud"]')) { a.aloud = e.target.checked; const c = el.querySelector('[data-a="count"]'); if (c) c.disabled = !a.aloud; }
+      if (e.target.matches('[data-a="aloud"]')) { a.aloud = e.target.checked; $('[data-a="count"]').disabled = !a.aloud; }
     });
     el.addEventListener("input", (e) => { if (e.target.matches('[data-a="typed"]')) a.typed = e.target.value; });
     el.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches('[data-a="typed"]')) checkTyped(); });
-    draw();
+
+    showWords();
+    showMode();
+    showMic();
+    setStatus("Tap the mic and read it out loud");
     activityCleanup = () => {
-      try { rec && rec.abort(); } catch (e) { /* ignore */ }
-      window.__pauseSpeech = null; window.__pauseSpeechError = null;
+      stopListening(true);
+      window.__pauseSpeech = null; window.__pauseSpeechError = null; window.__pauseSpeechPartial = null;
     };
   }
 
