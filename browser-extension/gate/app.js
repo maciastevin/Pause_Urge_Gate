@@ -175,6 +175,43 @@
     if (!ap.target) return "A search";
     return C.parseUrl(ap.target).host || "Watched site";
   }
+  function fmtMins(m) {
+    m = Number(m) || 0;
+    if (!m) return "off";
+    if (m % 1440 === 0) return plural(m / 1440, "day", "days");
+    if (m % 60 === 0) return plural(m / 60, "hour", "hours");
+    return m + " min";
+  }
+  function untilText(t) {
+    const m = Math.ceil((t - Date.now()) / 60000);
+    if (m <= 0) return "now";
+    if (m < 60) return m + " min";
+    const h = Math.floor(m / 60);
+    return h + " h" + (m % 60 ? " " + (m % 60) + " min" : "");
+  }
+  const SETTING_LABELS = {
+    escalationEnabled: () => "Turn off the fall timer",
+    strictLock: () => "Turn off Strict lock",
+    pauseMinutes: (v) => `Shorten pauses to ${v} min`,
+    lockDelayMinutes: (v) => `Wait before loosening: ${fmtMins(v)}`,
+    afterPauseLockMinutes: (v) => `Lock after a pause: ${fmtMins(v)}`,
+  };
+  function changeLabel(p) {
+    if (p.kind === "unwatch") return homeUi.showWatch ? `Remove “${p.key}”` : "Remove a watch-list entry";
+    if (p.kind === "unwatchapp") return `Stop watching ${p.label || p.key}`;
+    const f = SETTING_LABELS[p.key];
+    return f ? f(p.value) : "Change a setting";
+  }
+  /** Hold a loosening change and tell the person when it'll be ready. */
+  async function hold(change) {
+    const p = C.requestChange(state, change);
+    await persist();
+    homeUi.notice = `Held until ${new Date(p.readyAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}. Come back then and tap Apply. You can cancel any time.`;
+    renderHome();
+    const el = document.getElementById("pending");
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
   function sessionKind(s) {
     if (isPractice(s.trigger)) return "Practice";
     if (isApp(s.trigger)) return "Watched app";
@@ -226,6 +263,20 @@
       if (view === "home") renderHome();
     });
     document.addEventListener("visibilitychange", () => { if (!document.hidden && view === "home") renderHome(); });
+    // Keep "Ready in…" countdowns current; redraw when something becomes ready.
+    setInterval(() => {
+      if (view !== "home" || !state.pending.length) return;
+      const active = document.activeElement;
+      if (active && active.matches && active.matches("input, textarea, select")) return;
+      const now = Date.now();
+      let flip = false;
+      document.querySelectorAll(".js-ready").forEach((el) => {
+        const at = Number(el.dataset.at);
+        if (at <= now && el.textContent !== "Ready") flip = true;
+        else if (at > now) el.textContent = "Ready in " + untilText(at);
+      });
+      if (flip) renderHome();
+    }, 20000);
     let wasWide = isWide();
     window.addEventListener("resize", () => {
       const w = isWide();
@@ -309,6 +360,36 @@
     </section>`;
   }
 
+  function lockoutChip() {
+    const lo = C.lockoutUntil(state);
+    return lo > Date.now()
+      ? `<span class="chip-note warm">Settings stay steady for ${untilText(lo)} after your last pause. Adding to your watch list still works.</span>`
+      : "";
+  }
+
+  function pendingCard() {
+    C.prunePending(state);
+    const list = state.pending;
+    if (!list.length && !homeUi.notice) return "";
+    const lo = C.lockoutUntil(state);
+    const now = Date.now();
+    return `<section class="glass card" id="pending" style="display:flex;flex-direction:column;gap:10px">
+      <div class="col"><span class="h2">Waiting changes</span><span class="sub">Loosening a setting waits ${fmtMins(state.settings.lockDelayMinutes) === "off" ? "until after the post-pause lock" : fmtMins(state.settings.lockDelayMinutes)}, so a decision made in the moment can't undo one made calmly.</span></div>
+      ${homeUi.notice ? `<span class="chip-note ok">${esc(homeUi.notice)}</span>` : ""}
+      ${list.map((p) => {
+        const ready = p.readyAt <= now && lo <= now;
+        const when = ready ? "Ready" : `Ready in ${untilText(Math.max(p.readyAt, lo))}`;
+        return `<div class="list-row" style="padding-top:8px;flex-wrap:wrap">
+          <div class="col grow"><span style="font-weight:600">${esc(changeLabel(p))}</span><span class="sub js-ready" data-at="${Math.max(p.readyAt, lo)}">${when}</span></div>
+          <div class="row" style="gap:8px">
+            ${ready ? `<button class="btn primary sm" data-act="applypending" data-id="${p.id}">Apply</button>` : ""}
+            <button class="btn ghost sm" data-act="cancelpending" data-id="${p.id}">Cancel</button>
+          </div>
+        </div>`;
+      }).join("")}
+    </section>`;
+  }
+
   function recentCard() {
     const recent = state.sessions.slice().reverse().slice(0, 6);
     return `<section class="glass card" id="recent" style="display:flex;flex-direction:column">
@@ -335,6 +416,14 @@
         <div class="col"><span class="t">Strict lock</span><span class="sub">Pins the pause so Back, Home and Recents do nothing until it ends. Turn on App pinning in your phone's security settings first. <button class="linkish" style="padding:0" data-act="pinning">Open security settings</button></span></div>
         <input class="switch" type="checkbox" role="switch" aria-label="Strict lock" ${s.strictLock ? "checked" : ""} data-set="strictLock" />
       </div>` : ""}
+      <div class="setting stack">
+        <div class="col"><span class="t">Settings lock</span><span class="sub">Making Pause stricter always works right away. Loosening it waits, and stays locked for a while after a real pause.</span></div>
+        ${lockoutChip()}
+        <div class="between"><label class="sub" for="ld" style="font-size:14px;color:var(--text)">Wait before loosening</label>
+          <select id="ld" class="field field-sm" data-set="lockDelayMinutes">${[5, 15, 30, 60, 120, 240, 1440].map((m) => `<option value="${m}" ${Number(s.lockDelayMinutes) === m ? "selected" : ""}>${fmtMins(m)}</option>`).join("")}</select></div>
+        <div class="between"><label class="sub" for="lp" style="font-size:14px;color:var(--text)">Lock after a pause</label>
+          <select id="lp" class="field field-sm" data-set="afterPauseLockMinutes">${[0, 30, 60, 120, 240, 1440].map((m) => `<option value="${m}" ${Number(s.afterPauseLockMinutes) === m ? "selected" : ""}>${m ? fmtMins(m) : "Off"}</option>`).join("")}</select></div>
+      </div>
       <div class="setting">
         <div class="col"><span class="t">Appearance</span><span class="sub">Auto follows your system</span></div>
         <div class="seg" role="radiogroup" aria-label="Appearance">
@@ -369,6 +458,7 @@
   }
 
   function renderHome() {
+    if (view !== "home") homeUi.notice = "";
     view = "home";
     clearInterval(tick);
     stopActivity();
@@ -399,6 +489,7 @@
             <div class="glass card"><div class="n">${n.streak}</div><div class="sub" style="font-size:14px">current streak</div></div>
           </div>
           ${fallNote() ? `<div>${fallNote()}</div>` : ""}
+          ${pendingCard()}
           <div class="desk-cols">
             ${settingsCard()}
             <div style="display:flex;flex-direction:column;gap:16px">${watchCard()}${recentCard()}</div>
@@ -420,6 +511,7 @@
         ${fallNote()}
         <button class="btn primary block" data-act="practice">Practice a pause</button>
       </section>
+      ${pendingCard()}
       ${watchCard()}
       ${recentCard()}
       ${settingsCard()}
@@ -1073,22 +1165,39 @@
       case "unwatch": {
         const i = Number(b.getAttribute("data-i"));
         const w = state.watch[i];
-        if (w != null && confirm(`Remove “${w}” from your watch list?`)) {
+        if (w == null) return;
+        const key = C.cleanEntry(w);
+        if (C.isFresh(state, "watch", key) && C.lockoutUntil(state) <= Date.now()) {
           state.watch.splice(i, 1);
+          delete state.added["watch:" + key];
           await persist();
-          renderHome();
+          return renderHome();
         }
-        return;
+        return hold({ kind: "unwatch", key: key });
       }
       case "unwatchapp": {
         const i = Number(b.getAttribute("data-i"));
         const a = state.watchApps[i];
-        if (a && confirm(`Stop watching ${a.label}?`)) {
+        if (!a) return;
+        if (C.isFresh(state, "app", a.pkg) && C.lockoutUntil(state) <= Date.now()) {
           state.watchApps.splice(i, 1);
+          delete state.added["app:" + a.pkg];
           await persist();
-          renderHome();
+          return renderHome();
         }
-        return;
+        return hold({ kind: "unwatchapp", key: a.pkg, label: a.label });
+      }
+      case "applypending": {
+        const ok = C.applyChange(state, Number(b.getAttribute("data-id")));
+        homeUi.notice = ok ? "" : "Not ready yet.";
+        await persist();
+        return renderHome();
+      }
+      case "cancelpending": {
+        C.cancelChange(state, Number(b.getAttribute("data-id")));
+        homeUi.notice = "";
+        await persist();
+        return renderHome();
       }
       case "exitpreset": {
         await setSetting("emergencyExitUrl", b.getAttribute("data-url"));
@@ -1105,6 +1214,7 @@
       const app = Platform.listApps ? Platform.listApps().find((a) => a.pkg === pkg) : null;
       if (app && !state.watchApps.some((w) => w.pkg === pkg)) {
         state.watchApps.push({ pkg: app.pkg, label: app.label });
+        C.markAdded(state, "app", app.pkg);
         await persist();
       }
       return renderHome();
@@ -1115,6 +1225,7 @@
     const entry = C.cleanEntry(f.entry.value);
     if (entry && state.watch.map(C.cleanEntry).indexOf(entry) < 0) {
       state.watch.unshift(entry);
+      C.markAdded(state, "watch", entry);
       await persist();
     }
     renderHome();
@@ -1133,9 +1244,16 @@
   document.addEventListener("change", async (e) => {
     const k = e.target.getAttribute && e.target.getAttribute("data-set");
     if (!k) return;
-    const v = e.target.type === "checkbox" ? e.target.checked : e.target.value;
+    let v = e.target.type === "checkbox" ? e.target.checked : e.target.value;
+    if (k === "pauseMinutes" || k === "lockDelayMinutes" || k === "afterPauseLockMinutes") v = Number(v);
+    if (C.isLoosening(state, k, v)) {
+      // Snap the control back; the change waits in "Waiting changes".
+      return hold({ kind: "setting", key: k, value: v });
+    }
+    // A stricter or neutral change cancels any held loosening of the same setting.
+    if (state.pending.some((p) => p.kind === "setting" && p.key === k)) state.pending = state.pending.filter((p) => !(p.kind === "setting" && p.key === k));
     await setSetting(k, v);
-    if (k === "pauseMinutes" || k === "escalationEnabled") renderHome();
+    if (k === "pauseMinutes" || k === "escalationEnabled" || k === "lockDelayMinutes" || k === "afterPauseLockMinutes") renderHome();
   });
 
   // Desktop shortcuts on the pause screen: 1–4 pick a way through, Esc is the emergency exit.

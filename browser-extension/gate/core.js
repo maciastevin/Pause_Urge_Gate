@@ -37,12 +37,16 @@
         emergencyExitUrl: "https://www.google.com",
         strictLock: false,
         appearance: "auto",
+        lockDelayMinutes: 30,
+        afterPauseLockMinutes: 60,
       },
       watch: DEFAULT_WATCH.slice(),
       watchApps: DEFAULT_WATCH_APPS.map((a) => Object.assign({}, a)),
       sessions: [],
       passes: {},
       activePause: null,
+      pending: [],
+      added: {},
     };
   }
 
@@ -57,6 +61,8 @@
       sessions: Array.isArray(s.sessions) ? s.sessions : [],
       passes: s.passes && typeof s.passes === "object" ? s.passes : {},
       activePause: s.activePause && typeof s.activePause === "object" ? s.activePause : null,
+      pending: Array.isArray(s.pending) ? s.pending : [],
+      added: s.added && typeof s.added === "object" ? s.added : {},
     };
   }
 
@@ -262,8 +268,107 @@
     return /^https?:\/\//i.test(u) ? u : "https://www.google.com";
   }
 
+  /* ----------------------------- settings lock -----------------------------
+   * Tightening (adding to the watch list, longer pauses, switching things on)
+   * applies at once. Loosening waits: the change is held for
+   * settings.lockDelayMinutes, and after a real pause nothing can be loosened
+   * for settings.afterPauseLockMinutes. Something added in the last 10
+   * minutes (with no pause since) can be removed right away, to fix typos.
+   */
+  const FRESH_MS = 10 * 60 * 1000;
+  const PENDING_TTL_MS = 24 * 60 * 60 * 1000;
+
+  function lastRealPause(state) {
+    let t = 0;
+    for (const s of state.sessions) if (s.trigger !== "Practice run" && s.at > t) t = s.at;
+    return t;
+  }
+
+  /** Until when loosening is off-limits because of a recent pause (0 = not locked). */
+  function lockoutUntil(state) {
+    const mins = Number(state.settings.afterPauseLockMinutes) || 0;
+    const last = lastRealPause(state);
+    return mins > 0 && last ? last + mins * 60000 : 0;
+  }
+
+  function isLoosening(state, key, value) {
+    const s = state.settings;
+    switch (key) {
+      case "escalationEnabled":
+      case "strictLock":
+        return !!s[key] && !value;
+      case "pauseMinutes":
+      case "lockDelayMinutes":
+      case "afterPauseLockMinutes":
+        return Number(value) < Number(s[key]);
+      default:
+        return false;
+    }
+  }
+
+  function addedKey(kind, key) { return kind + ":" + key; }
+
+  function markAdded(state, kind, key, now) {
+    state.added[addedKey(kind, key)] = now || Date.now();
+  }
+
+  /** Added within the last 10 minutes, and no real pause since: can be removed at once. */
+  function isFresh(state, kind, key, now) {
+    now = now || Date.now();
+    const at = state.added[addedKey(kind, key)];
+    return !!at && now - at < FRESH_MS && lastRealPause(state) < at;
+  }
+
+  function readyTime(state, now) {
+    now = now || Date.now();
+    const delay = Math.max(0, Number(state.settings.lockDelayMinutes) || 0) * 60000;
+    return Math.max(now + delay, lockoutUntil(state));
+  }
+
+  /** Hold a loosening change. kind: "unwatch" | "unwatchapp" | "setting". */
+  function requestChange(state, change, now) {
+    now = now || Date.now();
+    prunePending(state, now);
+    const same = state.pending.find((p) => p.kind === change.kind && p.key === change.key);
+    if (same) {
+      same.value = change.value;
+      same.label = change.label || same.label;
+      return same;
+    }
+    const p = { id: now + Math.floor(Math.random() * 1000), kind: change.kind, key: change.key, value: change.value, label: change.label || "", requestedAt: now, readyAt: readyTime(state, now) };
+    state.pending.push(p);
+    return p;
+  }
+
+  function prunePending(state, now) {
+    now = now || Date.now();
+    state.pending = state.pending.filter((p) => p.readyAt + PENDING_TTL_MS > now);
+  }
+
+  function cancelChange(state, id) {
+    state.pending = state.pending.filter((p) => p.id !== id);
+  }
+
+  /** Apply a held change once it's ready. Returns true if applied. */
+  function applyChange(state, id, now) {
+    now = now || Date.now();
+    const p = state.pending.find((x) => x.id === id);
+    if (!p || p.readyAt > now || lockoutUntil(state) > now) return false;
+    if (p.kind === "unwatch") {
+      state.watch = state.watch.filter((w) => cleanEntry(w) !== p.key);
+    } else if (p.kind === "unwatchapp") {
+      state.watchApps = state.watchApps.filter((a) => a.pkg !== p.key);
+    } else if (p.kind === "setting") {
+      state.settings[p.key] = p.value;
+    }
+    delete state.added[addedKey(p.kind === "unwatchapp" ? "app" : "watch", p.key)];
+    cancelChange(state, id);
+    return true;
+  }
+
   g.PauseCore = {
     QUICK_RETURN_MS, MAX_PAUSE_MINUTES, PASS_MS, DEFAULT_WATCH, DEFAULT_WATCH_APPS,
+    FRESH_MS, PENDING_TTL_MS, lockoutUntil, isLoosening, markAdded, isFresh, readyTime, requestChange, prunePending, cancelChange, applyChange,
     defaults, normalize, cleanEntry, parseUrl, match, matchText, matchAll, searchTerms, isRecovery, clamp, escalation,
     startPause, finishPause, grantPass, hasPass, stats, safeUrl,
   };
