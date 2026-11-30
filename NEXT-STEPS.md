@@ -1,6 +1,6 @@
 # Pause — status and next steps
 
-_Last updated: 2026-11-28 (evening) — **Pause 2.0** brand redesign released (build 10+)_
+_Last updated: 2026-11-30 — **Pause 2.1** adds the settings lock (2.0 brand redesign, 2.0.3 Strict-lock fix)_
 
 **Launch target: Mon 12/28/2026.** Day-by-day dev & test schedule: https://claude.ai/artifact/99rmjPVxGg81v9YgXJ5Ayr
 Critical path: Google Play closed test (12 testers × 14 continuous days, required for new personal accounts) must start by 12/1; Apple Family Controls (Distribution) request should go in this week (approval takes days to a month+). Launch fallbacks: Windows = browser extension (Chrome/Edge); iOS = Safari Web Extension if Screen Time approval is late; Android = direct APK if Play isn't approved.
@@ -24,9 +24,9 @@ Design canvas — brand sheet; phone: pause screen, Breathe, Affirmation, Challe
 
 | Piece | Status | Get it |
 | --- | --- | --- |
-| **Mac app** (`mac/`) | ✅ v1.0.4 tested by owner on macOS + Vivaldi (sites caught, lock held). **v2.0.0** (search catching + brand redesign, brand icon & menu) **not yet tested**. | Release `Pause-mac.zip` |
-| **Android app** (`android/`) | 🟡 v1.1.0 tested 11/28: worked, but searches weren't caught and Back/Recents still worked mid-pause. Fixed in v1.2.0. Glass look confirmed on phone 11/28 — owner likes it. **v2.0.0** (brand redesign, new launcher icon, Dusk pause cover) **not yet tested**. | `releases/latest/download/Pause.apk` |
-| **Browser extension** (`browser-extension/`) | ✅ v2.0.0 verified in headless Chrome. Works in Chrome/Edge/Brave/Arc/Vivaldi via Load unpacked. | Release `Pause-browser-extension.zip` |
+| **Mac app** (`mac/`) | ✅ v1.0.4 tested by owner on macOS + Vivaldi (sites caught, lock held). **v2.1.0** (search catching, brand redesign, settings lock) **not yet tested**. | Release `Pause-mac.zip` |
+| **Android app** (`android/`) | 🟡 v1.1.0 tested 11/28: worked, but searches weren't caught and Back/Recents still worked mid-pause. Fixed in v1.2.0. Glass look confirmed on phone 11/28 — owner likes it. 11/29: Strict lock trapped the screen behind the "Still pausing" cover (needed a reboot) → fixed in 2.0.3. **v2.1.0** (redesign, Strict-lock fix, settings lock) **not yet tested**. | `releases/latest/download/Pause.apk` |
+| **Browser extension** (`browser-extension/`) | ✅ v2.1.0 verified in headless Chrome. Works in Chrome/Edge/Brave/Arc/Vivaldi via Load unpacked. | Release `Pause-browser-extension.zip` |
 | **iPhone / iPad** | ❌ Not started. | — |
 
 Every push to `main` builds all three and publishes a GitHub release (`.github/workflows/build.yml`).
@@ -41,16 +41,19 @@ Debug: `cat ~/Library/Logs/Pause.log`; crash reports in `~/Library/Logs/Diagnost
 
 1. **Look over Pause 2.0** on each device against the design canvas: light + dark, the new
    Appearance setting (Auto/Light/Dark), desktop layout on the Mac, new icons, Mac menu, Android pause cover.
-2. **Test Android v2.0.0** (install the APK over the old one):
+2. **Test Android v2.1.0** (install the APK over the old one):
    - Search for a watched word in Chrome, the Google app, X or YouTube → a pause should start.
      A search like "how to quit porn" should *not* trigger it.
    - Turn on **App pinning** (Settings › Security › App pinning, ideally with "Ask for PIN
-     before unpinning"), then turn on **Strict lock** in Pause settings. During a pause,
-     Back / Home / Recents should do nothing.
+     before unpinning"), then turn on **Strict lock** in Pause settings. During a pause you
+     should see the pause screen (not "Still pausing") and Back / Home / Recents should do nothing.
    - Without Strict lock: pressing Home/Recents mid-pause should show the "Still pausing" cover instantly.
    - Watched apps (X, Reddit…) should start a pause when opened.
+   - **Settings lock:** remove an old watch-list entry → it lands in "Waiting changes" (30 min),
+     then Apply works. Add something and remove it within 10 min → gone at once. After a real
+     pause, nothing can be loosened for 1 hour.
    - Debug: `adb logcat | grep -i pause` with the phone on USB.
-3. **Test Mac v2.0.0** — Google search for a watched word in Vivaldi/Safari → pause. Try keys 1–4
+3. **Test Mac v2.1.0** — Google search for a watched word in Vivaldi/Safari → pause. Try keys 1–4
    and Esc on the pause screen. Install/update with the one-liner above.
 4. **Move development to Claude Code on the Mac** — it can build, run, read logs and crash
    reports directly. `git clone https://github.com/maciastevin/Pause_Urge_Gate && cd Pause_Urge_Gate && claude`
@@ -85,6 +88,12 @@ Debug: `cat ~/Library/Logs/Pause.log`; crash reports in `~/Library/Logs/Diagnost
   screen pinning (user can still unpin deliberately by holding Back + Recents; a PIN makes that harder).
 - Breathe is six 4-2-4 breaths (per the design board); Challenge takes the on-screen keypad or keyboard;
   Affirmation highlights words as they're heard, with "Type it instead" as the no-mic path.
+- **Settings lock (2.1):** stricter changes apply at once; loosening (remove a site/word/app, fall timer
+  or Strict lock off, shorter pauses, weaker lock) is held for *Wait before loosening* (default 30 min)
+  and then needs an **Apply** tap within 24 h. After a real pause (not practice) nothing can be loosened
+  for *Lock after a pause* (default 1 h). Items added in the last 10 min (no pause since) can be removed
+  at once. Limit: it can't stop someone uninstalling the app/extension or switching off Accessibility
+  outside a pause.
 - Glass falls back to solid tiles when the system asks for reduced transparency; motion stops with reduced motion.
 
 ## Code map
