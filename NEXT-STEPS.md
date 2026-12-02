@@ -63,7 +63,7 @@ Debug: `cat ~/Library/Logs/Pause.log`; crash reports in `~/Library/Logs/Diagnost
 
 1. **Look over Pause 2.0** on each device against the design canvas: light + dark, the new
    Appearance setting (Auto/Light/Dark), desktop layout on the Mac, new icons, Mac menu, Android pause cover.
-2. **Test Android v2.1.0** (install the APK over the old one):
+2. **Test 2.2** (steps above), then the older checks: **Android** (install the APK over the old one):
    - Search for a watched word in Chrome, the Google app, X or YouTube → a pause should start.
      A search like "how to quit porn" should *not* trigger it.
    - Turn on **App pinning** (Settings › Security › App pinning, ideally with "Ask for PIN
@@ -82,7 +82,7 @@ Debug: `cat ~/Library/Logs/Pause.log`; crash reports in `~/Library/Logs/Diagnost
 5. **Mac polish**
    - Menu-bar glass panel from the canvas (protection switch, stats, "pause me now").
    - Search boxes inside Mac apps aren't watched (only browser addresses/search URLs).
-   - Firefox isn't covered (no AppleScript). Option: Accessibility API to read the address bar.
+   - ✅ Firefox covered in 2.2 via Accessibility (verify on a real Mac; AX tree can change between Firefox versions).
    - Watched *apps* on Mac (like Android's list) — watch frontmost bundle id.
    - Signing + notarization (Apple Developer account, $99/yr) so Automation permission
      survives updates and Gatekeeper stops warning.
