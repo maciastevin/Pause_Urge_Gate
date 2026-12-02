@@ -1,6 +1,8 @@
 # Pause — status and next steps
 
-_Last updated: 2026-12-02 — **Pause 2.2** (build 16) closes the bypass gaps from the recovery audit (2.1 settings lock, 2.0 brand redesign)_
+_Last updated: 2026-12-02 — **Pause 2.2.1** (build 20): four-lens audit fixes, phone tabs, high-risk hours in setup. 2.2 closed the bypass gaps from the recovery audit._
+
+Four-lens audit (what 2.2.1 fixed, what's still open): https://claude.ai/artifact/HTQ3Xu9phwTavuz7RHaYDt
 
 Recovery & bypass audit: https://claude.ai/artifact/PY4Y3APytehpC8fbCiWMy5
 
