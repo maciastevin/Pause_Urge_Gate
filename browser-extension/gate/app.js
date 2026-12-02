@@ -496,7 +496,7 @@
         ${s.supportPhone ? `<button class="btn soft sm" data-act="textsomeone">Text ${esc(s.supportName || "my person")}</button>` : ""}
         <button class="btn ghost sm" data-act="slip">I slipped</button>
       </div>
-      <span class="small">A slip doesn't erase anything here. It's information, not a verdict.</span>
+      ${homeUi.slipSaved ? `<span class="chip-note ok">Saved. Go gently today. The next urge is a fresh chance.</span>` : `<span class="small">A slip doesn't erase anything here. It's information, not a verdict.</span>`}
     </section>`;
   }
 
@@ -1539,6 +1539,7 @@
         C.logSlip(state, [...(ui.feel || [])], note ? note.value : "");
         await persist();
         homeUi.notice = "";
+        homeUi.slipSaved = true;
         renderHome();
         return;
       }

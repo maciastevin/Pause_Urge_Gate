@@ -588,8 +588,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         return true
     }
 
+    var allowQuit = false
+
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        locked ? .terminateCancel : .terminateNow
+        if locked { return .terminateCancel }
+        if allowQuit { return .terminateNow }
+        // Log out, restart and shut down carry a quit reason; let those through.
+        let ev = NSAppleEventManager.shared().currentAppleEvent
+        if ev?.attributeDescriptor(forKeyword: AEKeyword(kAEQuitReason)) != nil { return .terminateNow }
+        // A plain quit (Dock, Cmd-Q) goes through the settings lock like any loosening change.
+        requestQuit()
+        return .terminateCancel
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
@@ -1050,6 +1059,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         case "quit":
             if !fromOverlay {
                 Log.write("Quit after the settings-lock wait")
+                allowQuit = true
                 NSApp.terminate(nil)
             }
         case "close":
