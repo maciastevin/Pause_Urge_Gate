@@ -375,6 +375,12 @@ abstract class WebActivity : ComponentActivity() {
         @JavascriptInterface
         fun sendText(phone: String, body: String) {
             runOnUiThread {
+                // Strict lock pins the pause screen; reaching out to a person is always allowed.
+                try {
+                    stopLockTask()
+                } catch (e: Exception) {
+                    // not pinned
+                }
                 try {
                     startActivity(
                         Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(phone)))
