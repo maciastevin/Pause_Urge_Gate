@@ -843,10 +843,15 @@
     return ap && ap.risky ? `<span class="chip-note warm selfc">High-risk hours: this pause is twice as long.</span>` : "";
   }
 
-  function textSomeone() {
+  function textSomeone(btn) {
     const s = state.settings;
     const phone = String(s.supportPhone || "").replace(/[^0-9+]/g, "");
     if (!phone) return;
+    // The Mac pause covers the whole screen, so Messages would open behind it: point to the phone instead.
+    if (Platform.kind === "mac" && view === "pause" && btn) {
+      btn.textContent = `Text ${s.supportName || "them"} from your phone: ${s.supportPhone}`;
+      return;
+    }
     const msg = "Hey, having a rough moment. Could you call or text me when you can?";
     if (Platform.sendText) return Platform.sendText(phone, msg);
     location.href = "sms:" + phone + "?&body=" + encodeURIComponent(msg);
@@ -1544,7 +1549,7 @@
         if (t) t.scrollIntoView({ behavior: "smooth", block: "start" });
         return;
       }
-      case "textsomeone": return textSomeone();
+      case "textsomeone": return textSomeone(b);
       case "addplan": {
         homeUi.addPlan = true;
         renderHome();

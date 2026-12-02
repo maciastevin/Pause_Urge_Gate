@@ -102,6 +102,11 @@ class UrgeWatchService : AccessibilityService() {
                 if (cls.endsWith("GateActivity") || cls.endsWith("MainActivity")) hideBlocker()
                 return
             }
+            // Texting someone you trust is always allowed mid-pause.
+            if (pkg == defaultSms()) {
+                hideBlocker()
+                return
+            }
             if (pkg in ALLOWED_DURING_PAUSE) {
                 if (pkg in PHONE_APPS) hideBlocker()
                 return
@@ -153,6 +158,12 @@ class UrgeWatchService : AccessibilityService() {
 
         performGlobalAction(GLOBAL_ACTION_BACK)
         launchGate(text, hit)
+    }
+
+    private fun defaultSms(): String? = try {
+        android.provider.Telephony.Sms.getDefaultSmsPackage(this)
+    } catch (e: Exception) {
+        null
     }
 
     private fun checkSearchBox(e: AccessibilityEvent, pkg: String, now: Long) {
