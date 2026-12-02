@@ -1,6 +1,8 @@
 # Pause — status and next steps
 
-_Last updated: 2026-11-30 — **Pause 2.1** adds the settings lock (2.0 brand redesign, 2.0.3 Strict-lock fix)_
+_Last updated: 2026-12-02 — **Pause 2.2** (build 16) closes the bypass gaps from the recovery audit (2.1 settings lock, 2.0 brand redesign)_
+
+Recovery & bypass audit: https://claude.ai/artifact/PY4Y3APytehpC8fbCiWMy5
 
 **Launch target: Mon 12/28/2026.** Day-by-day dev & test schedule: https://claude.ai/artifact/99rmjPVxGg81v9YgXJ5Ayr
 Critical path: Google Play closed test (12 testers × 14 continuous days, required for new personal accounts) must start by 12/1; Apple Family Controls (Distribution) request should go in this week (approval takes days to a month+). Launch fallbacks: Windows = browser extension (Chrome/Edge); iOS = Safari Web Extension if Screen Time approval is late; Android = direct APK if Play isn't approved.
@@ -20,13 +22,33 @@ Design canvas — brand sheet; phone: pause screen, Breathe, Affirmation, Challe
 - **Voice:** calm friend, no shame. "This will pass", "Pick a way through", "Nothing here is judging you". Never "Blocked", "Access denied", "You failed".
 - **Principles:** a pause, not a wall (four ways through + exit); count wins, not slips (lead with pauses taken; a pause you exited still counts as catching the urge); quiet by default (slow motion, reduced-motion respected).
 
+## 2.2 — what changed (from the recovery audit)
+
+- **Built-in protection (hidden):** `gate/builtin/sites.txt` (~47.6k adult domains from StevenBlack's MIT porn-only list; refresh with `tools/update-builtin.sh`) and `gate/builtin/terms.txt` (roots/words/phrases; handles leetspeak, accents, spaced letters). Never shown in the UI; a hit is `builtin:<host>` or `builtin:search` and displays as "Watched site"/"A search". Recovery searches stay exempt. Turning it off goes through the settings lock. Ported to `PauseCore.kt` and `Core` in `main.swift` — keep all three in sync.
+- **SafeSearch lock:** extension rewrites Google/Bing/DDG/Yahoo/Brave/Yandex searches and sets the `YouTube-Restrict: Strict` header; Mac rewrites the URL via AppleScript. Android relies on family DNS + the term list.
+- **Adult-label detection (extension):** `adult-label.js` pauses any page with the RTA label or an adult `rating` meta tag.
+- **Second layer, family DNS (Cloudflare `family.cloudflare-dns.com`):** Android shows live Private DNS status and copies the hostname + opens settings; Mac installs a `.mobileconfig` DNS profile; extension links to Chrome's Secure DNS.
+- **Coverage gaps:** Mac watches Firefox (and Zen/LibreWolf/Waterfox) through Accessibility (closes the tab on a hit); extension warns when Incognito isn't allowed; Android posts one gentle notification if the accessibility service is switched off (`PauseCheckJob`, every ~15 min).
+- **Quitting Pause on Mac** goes through the settings lock (menu "Quit Pause…" → Request quit → Apply when ready).
+- **Pause moment:** urge rating 1–10 before and after ("8 → 3"); your if-then plan on the pause screen; "Text [person]" with a discreet prewritten message; high-risk hours double the pause.
+- **Continue anyway** is now a short reflection (what are you really after?) and can be turned off in settings (turning it back on waits).
+- **Lapses:** "I slipped" screen (no-shame copy, feelings, note, next step); stats lead with urges ridden out, this week, current stretch + longest (a slip never erases the record).
+- **Get support screen:** SAMHSA 1-800-662-4357, 988, therapist directory, peer groups, honest "not treatment" note.
+- **Setup checklist** on home: built-in on, one plan, a person to text, family DNS, notifications.
+
+### 2.2 test steps
+1. Android: install the APK, search Google for a slang term (not on your list) → pause. Search "porn addiction help" → no pause. Rate the urge, finish, rate again.
+2. Android: Home › Built-in protection › "Copy address & open settings" → set Private DNS → back in Pause it should say "Family DNS is on ✓". Switch off Pause in Accessibility → within ~15 min a notification appears (allow notifications from the setup card first).
+3. Mac: Google Images search in Safari/Vivaldi → URL gets `safe=active`. Open Firefox → home shows "Firefox needs one more step" → allow Accessibility → a watched site in Firefox gets paused. Menu › Quit Pause… → request waits.
+4. Extension: reload unpacked; open an Incognito window without permission → home shows the warning.
+
 ## Where things stand
 
 | Piece | Status | Get it |
 | --- | --- | --- |
-| **Mac app** (`mac/`) | ✅ v1.0.4 tested by owner on macOS + Vivaldi (sites caught, lock held). **v2.1.0** (search catching, brand redesign, settings lock) **not yet tested**. | Release `Pause-mac.zip` |
-| **Android app** (`android/`) | 🟡 v1.1.0 tested 11/28: worked, but searches weren't caught and Back/Recents still worked mid-pause. Fixed in v1.2.0. Glass look confirmed on phone 11/28 — owner likes it. 11/29: Strict lock trapped the screen behind the "Still pausing" cover (needed a reboot) → fixed in 2.0.3. **v2.1.0** (redesign, Strict-lock fix, settings lock) **not yet tested**. | `releases/latest/download/Pause.apk` |
-| **Browser extension** (`browser-extension/`) | ✅ v2.1.0 verified in headless Chrome. Works in Chrome/Edge/Brave/Arc/Vivaldi via Load unpacked. | Release `Pause-browser-extension.zip` |
+| **Mac app** (`mac/`) | ✅ v1.0.4 tested by owner on macOS + Vivaldi (sites caught, lock held). **v2.2.0** (built-in protection, SafeSearch, Firefox, DNS profile, recovery features) **not yet tested**. | Release `Pause-mac.zip` |
+| **Android app** (`android/`) | 🟡 v1.1.0 tested 11/28: worked, but searches weren't caught and Back/Recents still worked mid-pause. Fixed in v1.2.0. Glass look confirmed on phone 11/28 — owner likes it. 11/29: Strict lock trapped the screen behind the "Still pausing" cover (needed a reboot) → fixed in 2.0.3. **v2.2.0** (built-in lists, Private DNS setup, off-notification, recovery features) **not yet tested**. | `releases/latest/download/Pause.apk` |
+| **Browser extension** (`browser-extension/`) | ✅ v2.2.0 gate UI verified in headless Chrome (no errors); SafeSearch/RTA/YouTube need a real-browser check. Works in Chrome/Edge/Brave/Arc/Vivaldi via Load unpacked. | Release `Pause-browser-extension.zip` |
 | **iPhone / iPad** | ❌ Not started. | — |
 
 Every push to `main` builds all three and publishes a GitHub release (`.github/workflows/build.yml`).
