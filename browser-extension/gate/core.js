@@ -125,12 +125,15 @@
         if (p.hostPath.indexOf(e) === 0 || p.hostPath.indexOf("." + e) >= 0) return e;
       } else if (e.indexOf(".") >= 0) {
         if (p.host === e || p.host.endsWith("." + e)) return e;
-      } else if (p.hostPath.indexOf(e) >= 0) {
+      } else if (stripSizes(p.hostPath).indexOf(e) >= 0) {
         return e;
       }
     }
     return null;
   }
+
+  // Clothing sizes ("xxxl") shouldn't trip the "xxx" keyword.
+  function stripSizes(t) { return String(t).replace(/x{2,}[ls]\b/gi, " "); }
 
   // Query-string keys that hold what someone typed into a search box.
   const SEARCH_PARAMS = ["q", "query", "search_query", "search", "p", "text", "k", "wd", "term", "keywords", "kw"];
@@ -176,7 +179,7 @@
       const e = cleanEntry(raw);
       if (!e) continue;
       if (e.indexOf("/") < 0 && e.indexOf(".") < 0) {
-        if (t.indexOf(e) >= 0) return e;
+        if (stripSizes(t).indexOf(e) >= 0) return e;
       } else {
         const name = e.split("/")[0].split(".")[0];
         if (name.length >= 4 && squashed.indexOf(name) >= 0) return e;
@@ -243,7 +246,38 @@
       out.push(w);
     }
     if (run) out.push(run);
+    return out.filter((w) => !/^x{2,}[ls]$/.test(w));
+  }
+
+  // Everyday phrases that contain a listed word.
+  const SAFE_PHRASES = [["blue", "tit"], ["blue", "tits"], ["great", "tit"], ["great", "tits"], ["coal", "tit"], ["pussy", "willow"], ["pussy", "cat"], ["pussy", "cats"], ["pussycat", "dolls"]];
+  // Words that name the topic itself. In a search that is also about recovery
+  // ("how to quit porn") they're fine; anything more explicit still pauses.
+  const TOPIC_WORDS = ["porn", "porno", "pornography", "sex", "sexual", "masturbation", "masturbating", "masturbate", "fap", "fapping", "nofap", "pmo", "nsfw", "xxx", "lust"];
+
+  function dropSafe(toks) {
+    const out = toks.slice();
+    for (const ph of SAFE_PHRASES) {
+      for (let i = 0; i + ph.length <= out.length; i++) {
+        if (ph.every((w, j) => out[i + j] === w)) out.splice(i, ph.length, "_");
+      }
+    }
     return out;
+  }
+
+  /** termHit, but a search about recovery only pauses if it has something beyond the topic words. */
+  function searchHit(toks) {
+    toks = dropSafe(toks);
+    if (toks.some((w) => RECOVERY_WORDS.indexOf(w) >= 0)) {
+      toks = toks.filter((w) => RECOVERY_WORDS.indexOf(w) < 0 && TOPIC_WORDS.indexOf(w) < 0);
+    }
+    return termHit(toks);
+  }
+
+  function shortHash(t) {
+    let h = 0;
+    for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0;
+    return (h >>> 0).toString(36);
   }
 
   function termHit(toks) {
@@ -275,8 +309,13 @@
 
   /** True when free text (a search) looks like a search for adult content. */
   function builtinText(text) {
-    if (!BUILTIN || isRecovery(text)) return false;
-    return termHit(tokens(text));
+    if (!BUILTIN) return false;
+    return searchHit(tokens(text));
+  }
+
+  /** A pass for one search shouldn't open every search, so search hits carry a fingerprint. */
+  function searchHitKey(text) {
+    return "builtin:search:" + shortHash(tokens(text).join(" "));
   }
 
   /** Built-in check of a URL. Returns a discreet hit ("builtin:<host>") or null. */
@@ -286,13 +325,14 @@
     if (!p.host) return null;
     const site = builtinSite(p.host);
     if (site) return "builtin:" + site;
-    const hp = p.host + " " + p.path;
-    if (!isRecovery(hp) && termHit(tokens(hp))) return "builtin:" + p.host;
-    if (builtinText(searchTerms(url))) return "builtin:search";
+    if (searchHit(tokens(p.host + " " + p.path))) return "builtin:" + p.host;
+    const q = searchTerms(url);
+    if (builtinText(q)) return searchHitKey(q);
     return null;
   }
 
   function isBuiltinHit(hit) { return String(hit || "").indexOf("builtin:") === 0; }
+  function isSearchHit(hit) { return String(hit || "").indexOf("builtin:search") === 0; }
 
   /* ---------------------------- SafeSearch ---------------------------------- */
   /** The same URL with SafeSearch forced on, or null if it already is / isn't a search. */
@@ -331,7 +371,7 @@
   function checkText(text, state) {
     const hit = matchText(text, state.watch);
     if (hit) return hit;
-    return state.settings.builtinProtection !== false && builtinText(text) ? "builtin:search" : null;
+    return state.settings.builtinProtection !== false && builtinText(text) ? searchHitKey(text) : null;
   }
 
   function clamp(n, lo, hi) {
@@ -351,7 +391,7 @@
     const base = clamp(state.settings.pauseMinutes, 1, 15) * (risky ? 2 : 1);
     let level = 0;
     if (state.settings.escalationEnabled) {
-      const ss = state.sessions.slice().sort((a, b) => sessionTime(b) - sessionTime(a));
+      const ss = state.sessions.filter((s) => s.trigger !== "Practice run").sort((a, b) => sessionTime(b) - sessionTime(a));
       let prev = now;
       for (const s of ss) {
         if (prev - sessionTime(s) <= QUICK_RETURN_MS) {
@@ -505,8 +545,13 @@
       case "allowContinue":
         return !s[key] && !!value;
       case "highRiskFrom":
-      case "highRiskTo":
-        return !!s.highRiskOn && Number(value) !== Number(s[key]);
+      case "highRiskTo": {
+        if (!s.highRiskOn) return false;
+        const span = (a, b) => { a = clamp(a, 0, 23); b = clamp(b, 0, 23); return a === b ? 24 : (b - a + 24) % 24; };
+        const now = span(s.highRiskFrom, s.highRiskTo);
+        const next = key === "highRiskFrom" ? span(value, s.highRiskTo) : span(s.highRiskFrom, value);
+        return next < now;
+      }
       case "pauseMinutes":
       case "lockDelayMinutes":
       case "afterPauseLockMinutes":
@@ -581,7 +626,7 @@
     FRESH_MS, PENDING_TTL_MS, lockoutUntil, isLoosening, markAdded, isFresh, readyTime, requestChange, prunePending, cancelChange, applyChange,
     defaults, normalize, cleanEntry, parseUrl, match, matchText, matchAll, searchTerms, isRecovery, clamp, escalation,
     startPause, finishPause, grantPass, hasPass, stats, safeUrl,
-    loadBuiltin, builtinLoaded, builtinCounts, builtinSite, builtinText, builtinUrl, isBuiltinHit, tokens,
+    loadBuiltin, builtinLoaded, builtinCounts, builtinSite, builtinText, builtinUrl, isBuiltinHit, isSearchHit, tokens, searchHitKey,
     safeSearchUrl, inHighRisk, check, checkText, rateUrge, logSlip,
   };
 })(typeof globalThis !== "undefined" ? globalThis : this);

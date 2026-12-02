@@ -82,7 +82,7 @@ enum Core {
                 if p.hostPath.hasPrefix(e) || p.hostPath.contains("." + e) { return e }
             } else if e.contains(".") {
                 if p.host == e || p.host.hasSuffix("." + e) { return e }
-            } else if p.hostPath.contains(e) {
+            } else if stripSizes(p.hostPath).contains(e) {
                 return e
             }
         }
@@ -126,13 +126,18 @@ enum Core {
             let e = clean(raw)
             if e.isEmpty { continue }
             if !e.contains("/") && !e.contains(".") {
-                if t.contains(e) { return e }
+                if stripSizes(t).contains(e) { return e }
             } else {
                 let name = String(e.split(separator: "/").first?.split(separator: ".").first ?? "")
                 if name.count >= 4 && squashed.contains(name) { return e }
             }
         }
         return nil
+    }
+
+    /// Clothing sizes ("xxxl") shouldn't trip the "xxx" keyword.
+    static func stripSizes(_ t: String) -> String {
+        t.replacingOccurrences(of: "x{2,}[ls]\\b", with: " ", options: [.regularExpression, .caseInsensitive])
     }
 
     static func matchAll(_ url: String, _ watch: [String]) -> String? {
@@ -191,7 +196,32 @@ enum Core {
             out.append(w)
         }
         if !run.isEmpty { out.append(run) }
-        return out
+        return out.filter { $0.range(of: "^x{2,}[ls]$", options: .regularExpression) == nil }
+    }
+
+    static let safePhrases: [[String]] = [["blue", "tit"], ["blue", "tits"], ["great", "tit"], ["great", "tits"], ["coal", "tit"], ["pussy", "willow"], ["pussy", "cat"], ["pussy", "cats"], ["pussycat", "dolls"]]
+    static let topicWords: Set<String> = ["porn", "porno", "pornography", "sex", "sexual", "masturbation", "masturbating", "masturbate", "fap", "fapping", "nofap", "pmo", "nsfw", "xxx", "lust"]
+
+    /// See searchHit in core.js: a recovery search only pauses on something beyond the topic words.
+    static func searchHit(_ toks0: [String]) -> Bool {
+        var toks = toks0
+        for ph in safePhrases {
+            var i = 0
+            while i + ph.count <= toks.count {
+                if Array(toks[i..<(i + ph.count)]) == ph { toks.replaceSubrange(i..<(i + ph.count), with: ["_"]) }
+                i += 1
+            }
+        }
+        if toks.contains(where: { recoveryWords.contains($0) }) {
+            toks = toks.filter { !recoveryWords.contains($0) && !topicWords.contains($0) }
+        }
+        return termHit(toks)
+    }
+
+    static func searchHitKey(_ text: String) -> String {
+        var h: Int32 = 0
+        for u in tokens(text).joined(separator: " ").unicodeScalars { h = h &* 31 &+ Int32(truncatingIfNeeded: u.value) }
+        return "builtin:search:" + String(UInt32(bitPattern: h), radix: 36)
     }
 
     static func termHit(_ toks: [String]) -> Bool {
@@ -221,16 +251,16 @@ enum Core {
         return nil
     }
 
-    static func builtinText(_ text: String) -> Bool { builtin != nil && !isRecovery(text) && termHit(tokens(text)) }
+    static func builtinText(_ text: String) -> Bool { builtin != nil && searchHit(tokens(text)) }
 
     static func builtinUrl(_ url: String) -> String? {
         if builtin == nil { return nil }
         let p = parse(url)
         if p.host.isEmpty { return nil }
         if let s = builtinSite(p.host) { return "builtin:" + s }
-        let hp = p.hostPath.replacingOccurrences(of: "/", with: " ")
-        if !isRecovery(hp) && termHit(tokens(hp)) { return "builtin:" + p.host }
-        if builtinText(searchTerms(url)) { return "builtin:search" }
+        if searchHit(tokens(p.hostPath.replacingOccurrences(of: "/", with: " "))) { return "builtin:" + p.host }
+        let q = searchTerms(url)
+        if builtinText(q) { return searchHitKey(q) }
         return nil
     }
 
@@ -381,8 +411,16 @@ enum Browsers {
         return AXUIElementCopyAttributeValue(el, attr as CFString, &v) == .success ? v : nil
     }
 
-    /// The address-bar text of the front Firefox window, or nil.
+    private static var urlField: (pid: pid_t, el: AXUIElement, at: Date)?
+
+    /// The address-bar text of the front Firefox window, or nil. Skipped while
+    /// the person is typing in it, so a half-typed word doesn't close their tab.
     static func firefoxURL(pid: pid_t) -> String? {
+        if let f = urlField, f.pid == pid, Date().timeIntervalSince(f.at) < 5, let v = ax(f.el, kAXValueAttribute) as? String {
+            if (ax(f.el, kAXFocusedAttribute) as? Bool) == true { return nil }
+            return v.isEmpty ? nil : v
+        }
+        urlField = nil
         let app = AXUIElementCreateApplication(pid)
         guard let win = ax(app, kAXFocusedWindowAttribute) else { return nil }
         var queue: [(AXUIElement, Int)] = [(win as! AXUIElement, 0)]
@@ -395,7 +433,10 @@ enum Browsers {
                 let ident = (ax(el, "AXIdentifier") as? String ?? "").lowercased()
                 let desc = ((ax(el, kAXDescriptionAttribute) as? String ?? "") + " " + (ax(el, kAXTitleAttribute) as? String ?? "")).lowercased()
                 if ident.contains("urlbar") || desc.contains("address") || desc.contains("search with") {
+                    urlField = (pid, el, Date())
+                    if (ax(el, kAXFocusedAttribute) as? Bool) == true { return nil }
                     if let v = ax(el, kAXValueAttribute) as? String, !v.isEmpty { return v }
+                    return nil
                 }
             }
             if depth < 14, let kids = ax(el, kAXChildrenAttribute) as? [AXUIElement] {
@@ -682,6 +723,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     @objc func requestQuit() { showHome(section: "quit") }
 
     var firefoxState = "none"
+    var lastSafe = ""
+    var lastSafeAt = 0.0
 
     func dnsProfile() -> String {
         let uuid1 = UUID().uuidString, uuid2 = UUID().uuidString
@@ -947,7 +990,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         if Core.activePause(st, now) != nil { return }
         guard let url = url, !url.isEmpty else { return }
         guard let hit = Core.check(url, st) else {
-            if (Core.setting(st, "safeSearch") as? Bool) != false, let safe = Core.safeSearchUrl(url) {
+            if (Core.setting(st, "safeSearch") as? Bool) != false, let safe = Core.safeSearchUrl(url),
+               !(lastSafe == safe && now - lastSafeAt < 15000) {
+                // Guard: if a site strips the parameter again, don't reload it in a loop.
+                lastSafe = safe
+                lastSafeAt = now
                 Browsers.setURL(bid, kind, safe)
             }
             return

@@ -48,6 +48,8 @@ async function sendToGate(tabId, url, hit) {
   }
 }
 
+const lastSafe = new Map();
+
 async function check(details) {
   if (details.frameId !== 0) return;
   const url = details.url || "";
@@ -62,7 +64,10 @@ async function check(details) {
   }
   if (state.settings.safeSearch !== false) {
     const safe = PauseCore.safeSearchUrl(url);
-    if (safe) {
+    const last = lastSafe.get(details.tabId);
+    // Guard: if a site strips the parameter again, don't reload it in a loop.
+    if (safe && !(last && last.url === safe && Date.now() - last.at < 15000)) {
+      lastSafe.set(details.tabId, { url: safe, at: Date.now() });
       try { await chrome.tabs.update(details.tabId, { url: safe }); } catch (e) { /* gone */ }
     }
   }

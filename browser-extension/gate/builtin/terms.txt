@@ -4,12 +4,9 @@
 # two words = matches as a phrase
 # Searches containing recovery words (quit, addiction, therapy, ...) are always let through.
 *porn
-*pr0n
 *hentai
 *xxx
 *nsfw
-*milf
-*gilf
 *bukkake
 *creampie
 *gangbang
@@ -51,6 +48,10 @@
 *realgirls
 *holdthemoan
 *nsfwgif
+milf
+milfs
+gilf
+gilfs
 pron
 porno
 r34

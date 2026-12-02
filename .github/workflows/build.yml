@@ -2,7 +2,7 @@ name: Build Pause
 
 on:
   push:
-    branches: [main]
+    branches: [main, "audit-*"]
     paths:
       - "android/**"
       - "browser-extension/**"
@@ -50,6 +50,8 @@ jobs:
           path: mac/build/Pause-mac.zip
 
   release:
+    # Only main publishes a release; other branches just build (artifacts on the run page).
+    if: github.ref == 'refs/heads/main'
     needs: [android, mac]
     runs-on: ubuntu-latest
     steps:

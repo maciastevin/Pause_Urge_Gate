@@ -162,6 +162,19 @@ class UrgeWatchService : AccessibilityService() {
         val vid = node?.viewIdResourceName
         val isAddressBar = vid != null && BROWSER_URL_IDS[pkg]?.contains(vid) == true
         if (!isAddressBar && !looksLikeSearchBox(node, e)) return
+        // Wait until typing settles, so "porn addiction help" isn't caught at "porn".
+        pendingSearch = typed
+        handler.removeCallbacks(searchCheck)
+        searchCheck = Runnable { finishSearchCheck(pkg, typed) }
+        handler.postDelayed(searchCheck, SEARCH_SETTLE_MS)
+    }
+
+    private var pendingSearch = ""
+    private var searchCheck = Runnable {}
+
+    private fun finishSearchCheck(pkg: String, typed: String) {
+        if (typed != pendingSearch) return
+        val now = System.currentTimeMillis()
         val hit = PauseCore.checkText(typed, state) ?: return
         if (PauseCore.hasPass(state, hit, now)) return
         val key = "search|$pkg|$hit"
@@ -329,6 +342,7 @@ class UrgeWatchService : AccessibilityService() {
     }
 
     companion object {
+        private const val SEARCH_SETTLE_MS = 900L
         @Volatile
         var instance: UrgeWatchService? = null
 

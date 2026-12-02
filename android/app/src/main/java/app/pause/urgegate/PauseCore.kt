@@ -42,12 +42,18 @@ object PauseCore {
                 if (hostPath.startsWith(e) || hostPath.contains(".$e")) return e
             } else if (e.contains('.')) {
                 if (host == e || host.endsWith(".$e")) return e
-            } else if (hostPath.contains(e)) {
+            } else if (stripSizes(hostPath).contains(e)) {
                 return e
             }
         }
         return null
     }
+
+    private val sizes = Regex("x{2,}[ls]\\b", RegexOption.IGNORE_CASE)
+    private val sizeToken = Regex("^x{2,}[ls]$")
+
+    /** Clothing sizes ("xxxl") shouldn't trip the "xxx" keyword. */
+    fun stripSizes(t: String): String = t.replace(sizes, " ")
 
     val DEFAULT_WATCH_APPS = setOf("com.twitter.android", "com.reddit.frontpage", "com.tumblr")
 
@@ -99,7 +105,7 @@ object PauseCore {
             val e = clean(raw)
             if (e.isEmpty()) continue
             if (!e.contains('/') && !e.contains('.')) {
-                if (t.contains(e)) return e
+                if (stripSizes(t).contains(e)) return e
             } else {
                 val name = e.substringBefore('/').substringBefore('.')
                 if (name.length >= 4 && squashed.contains(name)) return e
@@ -171,8 +177,44 @@ object PauseCore {
             out.add(w)
         }
         if (run.isNotEmpty()) out.add(run)
+        return out.filter { !sizeToken.matches(it) }
+    }
+
+    private val SAFE_PHRASES = listOf(
+        listOf("blue", "tit"), listOf("blue", "tits"), listOf("great", "tit"), listOf("great", "tits"), listOf("coal", "tit"),
+        listOf("pussy", "willow"), listOf("pussy", "cat"), listOf("pussy", "cats"), listOf("pussycat", "dolls"),
+    )
+    private val TOPIC_WORDS = setOf("porn", "porno", "pornography", "sex", "sexual", "masturbation", "masturbating", "masturbate", "fap", "fapping", "nofap", "pmo", "nsfw", "xxx", "lust")
+
+    private fun dropSafe(toks: List<String>): List<String> {
+        val out = toks.toMutableList()
+        for (ph in SAFE_PHRASES) {
+            var i = 0
+            while (i + ph.size <= out.size) {
+                if (ph.indices.all { out[i + it] == ph[it] }) {
+                    repeat(ph.size) { out.removeAt(i) }
+                    out.add(i, "_")
+                }
+                i++
+            }
+        }
         return out
     }
+
+    /** See searchHit in core.js: a recovery search only pauses on something beyond the topic words. */
+    private fun searchHit(toks0: List<String>): Boolean {
+        var toks = dropSafe(toks0)
+        if (toks.any { it in RECOVERY_WORDS }) toks = toks.filter { it !in RECOVERY_WORDS && it !in TOPIC_WORDS }
+        return termHit(toks)
+    }
+
+    private fun shortHash(t: String): String {
+        var h = 0
+        for (c in t) h = h * 31 + c.code
+        return java.lang.Long.toString(h.toLong() and 0xffffffffL, 36)
+    }
+
+    fun searchHitKey(text: String): String = "builtin:search:" + shortHash(tokens(text).joinToString(" "))
 
     private fun termHit(toks: List<String>): Boolean {
         val b = builtin ?: return false
@@ -203,16 +245,16 @@ object PauseCore {
         return null
     }
 
-    fun builtinText(text: String): Boolean = builtin != null && !isRecovery(text) && termHit(tokens(text))
+    fun builtinText(text: String): Boolean = builtin != null && searchHit(tokens(text))
 
     fun builtinUrl(url: String): String? {
         if (builtin == null) return null
         val (host, hostPath) = parse(url)
         if (host.isEmpty()) return null
         builtinSite(host)?.let { return "builtin:$it" }
-        val hp = hostPath.replace('/', ' ')
-        if (!isRecovery(hp) && termHit(tokens(hp))) return "builtin:$host"
-        if (builtinText(searchTerms(url))) return "builtin:search"
+        if (searchHit(tokens(hostPath.replace('/', ' ')))) return "builtin:$host"
+        val q = searchTerms(url)
+        if (builtinText(q)) return searchHitKey(q)
         return null
     }
 
@@ -224,7 +266,7 @@ object PauseCore {
         matchAll(url, watchList(state)) ?: if (builtinOn(state)) builtinUrl(url) else null
 
     fun checkText(text: String, state: JSONObject?): String? =
-        matchText(text, watchList(state)) ?: if (builtinOn(state) && builtinText(text)) "builtin:search" else null
+        matchText(text, watchList(state)) ?: if (builtinOn(state) && builtinText(text)) searchHitKey(text) else null
 
     fun watchList(state: JSONObject?): List<String> {
         val arr = state?.optJSONArray("watch") ?: return DEFAULT_WATCH
