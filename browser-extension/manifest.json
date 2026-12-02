@@ -2,11 +2,46 @@
   "manifest_version": 3,
   "name": "Pause — Urge Gate",
   "short_name": "Pause",
-  "version": "2.1.0",
-  "description": "When you head to a site on your watch list, Pause steps in for a few minutes so the urge can pass.",
-  "icons": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
-  "action": { "default_title": "Pause", "default_icon": { "16": "icons/icon16.png", "48": "icons/icon48.png" } },
-  "background": { "service_worker": "background.js" },
-  "permissions": ["storage", "webNavigation", "tabs"],
-  "incognito": "spanning"
+  "version": "2.2.0",
+  "description": "When an urge pulls you toward adult sites, Pause steps in for a few minutes so it can pass. Built-in protection, SafeSearch, and calm ways through.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "Pause",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": [
+    "storage",
+    "webNavigation",
+    "tabs",
+    "declarativeNetRequest"
+  ],
+  "incognito": "spanning",
+  "host_permissions": [
+    "*://*.youtube.com/*",
+    "*://youtubei.googleapis.com/*",
+    "*://youtube.googleapis.com/*",
+    "*://www.youtube-nocookie.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "adult-label.js"
+      ],
+      "run_at": "document_end"
+    }
+  ]
 }

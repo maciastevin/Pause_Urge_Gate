@@ -31,6 +31,15 @@
         listApps: N.listApps ? () => { try { return JSON.parse(N.listApps() || "[]"); } catch (e) { return []; } } : null,
         openApp: N.openApp ? (pkg) => { N.openApp(pkg); N.close(); } : null,
         openPinning: N.openPinningSettings ? () => N.openPinningSettings() : null,
+        dnsStatus: N.dnsStatus ? () => String(N.dnsStatus()) : null,
+        openDns: N.openDnsSettings ? (host) => N.openDnsSettings(host) : null,
+        installDnsProfile: N.installDnsProfile ? () => N.installDnsProfile() : null,
+        sendText: N.sendText ? (phone, body) => N.sendText(phone, body) : null,
+        canNotify: N.canNotify ? () => !!N.canNotify() : null,
+        askNotify: N.askNotify ? () => N.askNotify() : null,
+        firefoxStatus: N.firefoxStatus ? () => String(N.firefoxStatus()) : null,
+        openAccessibility: N.openAccessibility ? () => N.openAccessibility() : null,
+        quit: N.quit ? () => N.quit() : null,
       };
     }
     const ch = typeof chrome !== "undefined" ? chrome : null;
@@ -48,6 +57,8 @@
         openProtection: () => {},
         nativeListen: null,
         onChange: (fn) => ch.storage.onChanged.addListener((c, area) => { if (area === "local" && c.state) fn(); }),
+        incognito: () => ch.storage.local.get("env").then((r) => (r.env ? r.env.incognitoAllowed : null)),
+        openExtensions: () => ch.tabs.create({ url: "chrome://extensions/?id=" + ch.runtime.id }),
       };
     }
     return {
@@ -91,6 +102,16 @@
     cats: { label: "Funny cats", emoji: "🐱", blurb: "Emergency joy" },
   };
   const PATH_KEYS = ["breathe", "affirmation", "challenge", "cats"];
+  const FEELINGS = ["Lonely", "Stressed", "Bored", "Tired", "Wired", "Sad", "Angry", "Anxious", "Rejected", "Celebrating"];
+  const DNS_HOST = "family.cloudflare-dns.com";
+  const PLAN_WHEN = ["I'm in bed with my phone", "I'm home alone", "I'm bored or putting off work", "I'm stressed after a hard day", "I can't sleep", "I'm scrolling social media"];
+  const PLAN_THEN = ["put my phone in another room", "go for a 10-minute walk", "text someone I trust", "take a shower", "do 20 push-ups", "open a book instead"];
+  const SUPPORT = [
+    { title: "SAMHSA National Helpline", line: "1-800-662-4357", href: "tel:18006624357", note: "Free, confidential, 24/7. Treatment referrals and information. You can also text your ZIP code to 435748." },
+    { title: "988 Suicide & Crisis Lifeline", line: "Call or text 988", href: "tel:988", note: "Any time, day or night. Shame after a slip can get heavy. You don't have to carry it alone." },
+    { title: "Find a therapist", line: "Psychology Today directory", href: "https://www.psychologytoday.com/us/therapists/sex-addiction", note: "Filter for sex addiction or compulsive sexual behavior. Cognitive behavioral therapy (CBT) has the most early evidence." },
+    { title: "Peer support groups", line: "SAA · SA · SMART Recovery", href: "https://saa-recovery.org/", note: "Free meetings, in person and online. SMART Recovery is a secular option: smartrecovery.org." },
+  ];
 
   const ICON = {
     back: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>',
@@ -145,6 +166,7 @@
   const params = new URLSearchParams(location.search);
   const isApp = (hit) => String(hit || "").indexOf("app:") === 0;
   const isPractice = (hit) => hit === "Practice run";
+  const isBuiltin = (hit) => C.isBuiltinHit(hit);
   const mark = (size) => `<div class="mark ${size || ""}" aria-hidden="true"><i></i><i></i></div>`;
   const plural = (n, one, many) => n + " " + (n === 1 ? one : many);
   const isWide = () => window.matchMedia("(min-width: 900px)").matches;
@@ -165,14 +187,17 @@
       const a = (state.watchApps || []).find((x) => x.pkg === pkg);
       return a ? a.label : pkg;
     }
-    return C.parseUrl(ap.target).host || ap.hit;
+    if (isBuiltin(ap.hit) || !ap.target) return ap.target ? "this site" : "your search";
+    return C.parseUrl(ap.target).host || "this site";
   }
   /** Short context for the desktop chip: "Vivaldi · reddit.com", "Search", "X". */
   function contextLabel(ap) {
     if (!ap || isPractice(ap.hit)) return "Practice run";
     if (isApp(ap.hit)) return targetName(ap);
-    if (ap.target && !C.match(ap.target, state.watch) && C.searchTerms(ap.target)) return "A search";
+    if (ap.hit === "builtin:search") return "A search";
+    if (ap.target && !C.match(ap.target, state.watch) && C.searchTerms(ap.target) && !isBuiltin(ap.hit)) return "A search";
     if (!ap.target) return "A search";
+    if (isBuiltin(ap.hit)) return "Watched site";
     return C.parseUrl(ap.target).host || "Watched site";
   }
   function fmtMins(m) {
@@ -195,10 +220,21 @@
     pauseMinutes: (v) => `Shorten pauses to ${v} min`,
     lockDelayMinutes: (v) => `Wait before loosening: ${fmtMins(v)}`,
     afterPauseLockMinutes: (v) => `Lock after a pause: ${fmtMins(v)}`,
+    builtinProtection: () => "Turn off built-in protection",
+    safeSearch: () => "Turn off the SafeSearch lock",
+    allowContinue: () => "Bring back “Continue anyway”",
+    highRiskOn: () => "Turn off high-risk hours",
+    highRiskFrom: (v) => `High-risk hours start at ${hourLabel(v)}`,
+    highRiskTo: (v) => `High-risk hours end at ${hourLabel(v)}`,
   };
+  function hourLabel(h) {
+    h = Number(h) % 24;
+    return h === 0 ? "midnight" : h === 12 ? "noon" : h < 12 ? h + " am" : h - 12 + " pm";
+  }
   function changeLabel(p) {
     if (p.kind === "unwatch") return homeUi.showWatch ? `Remove “${p.key}”` : "Remove a watch-list entry";
     if (p.kind === "unwatchapp") return `Stop watching ${p.label || p.key}`;
+    if (p.kind === "quit") return "Quit Pause on this Mac";
     const f = SETTING_LABELS[p.key];
     return f ? f(p.value) : "Change a setting";
   }
@@ -215,6 +251,7 @@
   function sessionKind(s) {
     if (isPractice(s.trigger)) return "Practice";
     if (isApp(s.trigger)) return "Watched app";
+    if (s.trigger === "builtin:search") return "Search";
     return "Watched site";
   }
 
@@ -236,6 +273,7 @@
   let view = "home"; // home | pause | done | exited
   let ui = {}; // per-view transient UI state
   let homeUi = { showWatch: false, section: "home" };
+  let env = { incognito: null };
   let tick = null;
 
   async function persist() { await Platform.save(state); }
@@ -244,6 +282,7 @@
     const loaded = await Platform.load();
     state = C.normalize(loaded);
     applyTheme();
+    if (Platform.incognito) { try { env.incognito = await Platform.incognito(); } catch (e) { /* ignore */ } }
     if (!loaded) await persist();
     if (params.get("mode") === "pause") {
       await beginPause(params.get("target") || "", params.get("hit") || "");
@@ -253,7 +292,10 @@
     } else {
       const sec = params.get("section");
       if (sec) { homeUi.section = sec; if (sec === "watch") homeUi.showWatch = true; }
-      renderHome();
+      if (sec === "quit") homeUi.quitCard = true;
+      if (sec === "support") renderSupport();
+      else if (sec === "slip") renderSlip();
+      else renderHome();
       if (sec) { const t = document.getElementById(sec); if (t) t.scrollIntoView({ block: "start" }); }
     }
     if (Platform.onChange) Platform.onChange(async () => {
@@ -300,11 +342,14 @@
     if (Platform.kind === "mac") {
       const on = Platform.protectionOn();
       return on
-        ? { on: true, title: "Protection is on", sub: "Safari, Chrome, Arc, Vivaldi, Edge, Brave, Opera." }
+        ? (Platform.firefoxStatus && Platform.firefoxStatus() === "access"
+          ? { on: false, title: "Firefox needs one more step", sub: "Safari and Chromium browsers are covered. To watch Firefox, allow Pause in Accessibility settings.", action: "axaccess", actionLabel: "Open Accessibility settings" }
+          : { on: true, title: "Protection is on", sub: "Safari, Chrome, Arc, Vivaldi, Edge, Brave, Opera and Firefox." })
         : { on: false, title: "A browser said no", sub: "Open Automation settings, find Pause, and switch each browser on.", action: "protect", actionLabel: "Open Automation settings" };
     }
     if (Platform.kind === "extension") {
-      return { on: true, title: "Protection is on", sub: "Watching this browser. Allow it in Incognito from your extensions page to cover private windows." };
+      if (env.incognito === false) return { on: false, title: "Private windows aren't covered", sub: "Pause can't see Incognito windows until you allow it. On the extensions page, switch on “Allow in Incognito”.", action: "extpage", actionLabel: "Open extension settings" };
+      return { on: true, title: "Protection is on", sub: "Watching this browser, including private windows." };
     }
     return { on: false, title: "Preview mode", sub: "This is the web preview. Install the Mac app, browser extension or Android app for real protection." };
   }
@@ -320,7 +365,21 @@
 
   function statsNumbers() {
     const st = C.stats(state);
-    return { total: st.total, ridden: st.ridden, streak: plural(st.streak, "day", "days") };
+    return {
+      total: st.total,
+      ridden: st.ridden,
+      week: st.week,
+      stretch: plural(st.currentDays, "day", "days"),
+      longest: plural(st.longestDays, "day", "days"),
+      avgDrop: st.avgDrop,
+      slips: st.slips,
+    };
+  }
+
+  function dropNote(n) {
+    return n.avgDrop != null && n.avgDrop > 0
+      ? `<span class="chip-note ok">During a pause your urge drops about ${n.avgDrop} points on average. It passes.</span>`
+      : "";
   }
 
   function fallNote() {
@@ -352,11 +411,117 @@
     }
     return `<section class="glass card" id="watch" style="display:flex;flex-direction:column;gap:12px">
       <div class="between">
-        <div class="col"><span class="h2">Watch list</span><span class="sub">${esc(summary)}</span></div>
+        <div class="col"><span class="h2">Your watch list</span><span class="sub">Your own extras, on top of built-in protection · ${esc(summary)}</span></div>
         <button class="btn soft sm" data-act="togglewatch" aria-expanded="${homeUi.showWatch}">${ICON.eye}${homeUi.showWatch ? "Hide" : "Show"}</button>
       </div>
       ${body}
       <span class="small">${homeUi.showWatch ? "Single words match any address or search. Searches about quitting or recovery are never paused." : "Kept hidden so a glance at your screen stays private."}</span>
+    </section>`;
+  }
+
+  function builtinCard() {
+    const s = state.settings;
+    const ssWhere = Platform.kind === "extension" ? "this browser" : Platform.kind === "mac" ? "Safari and Chromium browsers" : "";
+    return `<section class="glass card" id="protection" style="display:flex;flex-direction:column;gap:12px">
+      <div class="col"><span class="h2">Built-in protection</span><span class="sub">Pause already knows tens of thousands of adult sites and search terms, including slang and misspellings. The list stays hidden: you never have to read it or type it.</span></div>
+      <div class="setting first">
+        <div class="col"><span class="t">Built-in lists</span><span class="sub">${s.builtinProtection !== false ? "On. Searches about recovery are never paused." : "Off. Only your own watch list is used."}</span></div>
+        <input class="switch" type="checkbox" role="switch" aria-label="Built-in protection" ${s.builtinProtection !== false ? "checked" : ""} data-set="builtinProtection" />
+      </div>
+      ${ssWhere ? `<div class="setting">
+        <div class="col"><span class="t">SafeSearch lock</span><span class="sub">Keeps Google, Bing, DuckDuckGo${Platform.kind === "extension" ? " and YouTube" : ""} on their safe settings in ${ssWhere}, so image searches stay clean.</span></div>
+        <input class="switch" type="checkbox" role="switch" aria-label="SafeSearch lock" ${s.safeSearch !== false ? "checked" : ""} data-set="safeSearch" />
+      </div>` : ""}
+      ${dnsBlock()}
+    </section>`;
+  }
+
+  function dnsDone() {
+    if (Platform.dnsStatus) return Platform.dnsStatus() === "family";
+    return !!state.flags.dnsDone;
+  }
+
+  function dnsBlock() {
+    const kind = Platform.kind;
+    if (kind === "web") return "";
+    const done = dnsDone();
+    const head = `<div class="col"><span class="t">Second layer: family DNS</span><span class="sub">A free filter from Cloudflare that blocks adult sites for every app${kind === "extension" ? " in this browser" : ""}, even ones Pause can't see.</span></div>`;
+    const caveat = `<span class="small">Family filters sometimes block a sex-education or LGBTQ+ health site by mistake. If that happens, it's the DNS filter, not Pause.</span>`;
+    if (done) return `<div class="setting stack">${head}<span class="chip-note ok">Family DNS is on ✓</span>${kind !== "android" ? `<button class="linkish" style="align-self:flex-start;padding:0" data-act="dnsundo">I turned it off</button>` : ""}</div>`;
+    if (kind === "android") {
+      const st = Platform.dnsStatus ? Platform.dnsStatus() : "off";
+      return `<div class="setting stack">${head}
+        ${st === "custom" ? `<span class="chip-note warm">You're using a different Private DNS. Switch it to the family filter below for adult-site blocking.</span>` : ""}
+        <ol class="steps"><li>Tap the button. It copies the address and opens network settings.</li><li>Open <b>Private DNS</b> (sometimes under “More connection settings”).</li><li>Choose <b>Private DNS provider hostname</b>, paste <span class="code">${DNS_HOST}</span>, and save.</li></ol>
+        <button class="btn primary sm" style="align-self:flex-start" data-act="dnsandroid">Copy address & open settings</button>${caveat}</div>`;
+    }
+    if (kind === "mac") {
+      return `<div class="setting stack">${head}
+        <ol class="steps"><li>Tap <b>Add the DNS profile</b>.</li><li>In System Settings › Privacy & Security › <b>Profiles</b>, double-click “Pause second layer” and choose Install.</li><li>Come back and tap <b>It's installed</b>.</li></ol>
+        <div class="row"><button class="btn primary sm" data-act="dnsmac">Add the DNS profile</button><button class="btn soft sm" data-act="dnsdone">It's installed</button></div>${caveat}</div>`;
+    }
+    return `<div class="setting stack">${head}
+      <ol class="steps"><li>Open Chrome settings › Privacy and security › <b>Security</b>.</li><li>Turn on <b>Use secure DNS</b>, choose <b>Add custom DNS service provider</b>.</li><li>Paste <span class="code">https://${DNS_HOST}/dns-query</span>.</li></ol>
+      <div class="row"><button class="btn primary sm" data-act="dnschrome">Open security settings</button><button class="btn soft sm" data-act="dnsdone">Done</button></div>${caveat}</div>`;
+  }
+
+  function planText(p) {
+    return `If <b>${esc(p.when)}</b>, then I'll <b>${esc(p.then)}</b>.`;
+  }
+
+  function plansCard() {
+    return `<section class="glass card" id="plans" style="display:flex;flex-direction:column;gap:12px">
+      <div class="col"><span class="h2">Your if-then plans</span><span class="sub">Decide now, while you're calm, what you'll do when an urge shows up. Pause shows your plan on the pause screen.</span></div>
+      ${state.plans.map((p, i) => `<div class="plan-row"><div class="plan">${planText(p)}</div><button class="btn ghost sm" aria-label="Remove plan" data-act="unplan" data-i="${i}">×</button></div>`).join("")}
+      <form data-form="plan" style="display:flex;flex-direction:column;gap:8px">
+        <label class="sub" for="pw">If…</label>
+        <input id="pw" class="field" name="when" list="plan-when" placeholder="I'm in bed with my phone" maxlength="120" autocomplete="off" />
+        <label class="sub" for="pt">then I'll…</label>
+        <input id="pt" class="field" name="then" list="plan-then" placeholder="put my phone in another room" maxlength="120" autocomplete="off" />
+        <datalist id="plan-when">${PLAN_WHEN.map((x) => `<option value="${esc(x)}">`).join("")}</datalist>
+        <datalist id="plan-then">${PLAN_THEN.map((x) => `<option value="${esc(x)}">`).join("")}</datalist>
+        <button class="btn primary sm" style="align-self:flex-start">Add plan</button>
+      </form>
+    </section>`;
+  }
+
+  function hardMomentCard() {
+    const s = state.settings;
+    return `<section class="glass card" id="moment" style="display:flex;flex-direction:column;gap:10px">
+      <span class="h2">Hard moment?</span>
+      <div class="row" style="flex-wrap:wrap;gap:8px">
+        <button class="btn soft sm" data-act="support">Get support</button>
+        ${s.supportPhone ? `<button class="btn soft sm" data-act="textsomeone">Text ${esc(s.supportName || "my person")}</button>` : ""}
+        <button class="btn ghost sm" data-act="slip">I slipped</button>
+      </div>
+      <span class="small">A slip doesn't erase anything here. It's information, not a verdict.</span>
+    </section>`;
+  }
+
+  function gettingStartedCard() {
+    if (state.flags.setupHidden) return "";
+    const items = [
+      ["Built-in protection is on", state.settings.builtinProtection !== false, "protection"],
+      ["Write one if-then plan", state.plans.length > 0, "plans"],
+      ["Pick someone you can text", !!state.settings.supportPhone, "settings"],
+    ];
+    if (Platform.kind !== "web") items.push(["Add the second layer (family DNS)", dnsDone(), "protection"]);
+    if (Platform.canNotify) items.push(["Get a nudge if protection turns off", Platform.canNotify(), "notify"]);
+    if (items.every((x) => x[1])) return "";
+    return `<section class="glass card" id="setup" style="display:flex;flex-direction:column;gap:4px">
+      <div class="between"><span class="h2">Set up in a few minutes</span><button class="btn ghost sm" data-act="hidesetup">Hide</button></div>
+      <span class="sub" style="padding-bottom:4px">Do this while you're calm. It's for the version of you who won't be.</span>
+      ${items.map(([t, ok, go]) => `<div class="check-row ${ok ? "done" : ""}"><span class="dot">${ok ? "✓" : ""}</span><span class="t grow">${esc(t)}</span>${ok ? "" : `<button class="btn soft sm" data-act="${go === "notify" ? "asknotify" : "goto"}" data-k="${go}">${go === "notify" ? "Allow" : "Go"}</button>`}</div>`).join("")}
+    </section>`;
+  }
+
+  function quitCard() {
+    if (!homeUi.quitCard || !Platform.quit) return "";
+    const pending = state.pending.some((p) => p.kind === "quit");
+    return `<section class="glass card" id="quit" style="display:flex;flex-direction:column;gap:10px">
+      <span class="h2">Quit Pause?</span>
+      <span class="sub">Quitting stops Pause from watching. Like any change that loosens protection, it waits ${fmtMins(state.settings.lockDelayMinutes)}${C.lockoutUntil(state) > Date.now() ? ", and longer right after a pause" : ""}, so the choice gets made calmly.</span>
+      <div class="row">${pending ? `<span class="chip-note warm">Quit is waiting below.</span>` : `<button class="btn primary sm" data-act="requestquit">Request quit</button>`}<button class="btn ghost sm" data-act="closequit">Keep Pause running</button></div>
     </section>`;
   }
 
@@ -394,7 +559,7 @@
     const recent = state.sessions.slice().reverse().slice(0, 6);
     return `<section class="glass card" id="recent" style="display:flex;flex-direction:column">
       <span class="h2" style="padding-bottom:6px">Recent pauses</span>
-      ${recent.length ? recent.map((r) => `<div class="list-row"><span>${esc(sessionKind(r))} <span class="sub">· ${esc(ago(r.at))}</span></span>${r.completed ? `<span class="tag ok">rode it out</span>` : r.endedAt ? `<span class="tag no">exited</span>` : `<span class="tag no">in progress</span>`}</div>`).join("") : `<span class="sub">No pauses yet. When one happens, it shows up here.</span>`}
+      ${recent.length ? recent.map((r) => `<div class="list-row"><span>${esc(sessionKind(r))} <span class="sub">· ${esc(ago(r.at))}</span></span>${r.completed ? `<span class="tag ok">rode it out</span>` : r.endedAt ? `<span class="tag no">stepped out</span>` : `<span class="tag no">in progress</span>`}</div>`).join("") : `<span class="sub">No pauses yet. When one happens, it shows up here.</span>`}
     </section>`;
   }
 
@@ -423,6 +588,24 @@
           <select id="ld" class="field field-sm" data-set="lockDelayMinutes">${[5, 15, 30, 60, 120, 240, 1440].map((m) => `<option value="${m}" ${Number(s.lockDelayMinutes) === m ? "selected" : ""}>${fmtMins(m)}</option>`).join("")}</select></div>
         <div class="between"><label class="sub" for="lp" style="font-size:14px;color:var(--text)">Lock after a pause</label>
           <select id="lp" class="field field-sm" data-set="afterPauseLockMinutes">${[0, 30, 60, 120, 240, 1440].map((m) => `<option value="${m}" ${Number(s.afterPauseLockMinutes) === m ? "selected" : ""}>${m ? fmtMins(m) : "Off"}</option>`).join("")}</select></div>
+      </div>
+      <div class="setting">
+        <div class="col"><span class="t">Allow “Continue anyway”</span><span class="sub">After a full pause, lets a site through for 10 minutes. Turning this off works right away; turning it back on waits.</span></div>
+        <input class="switch" type="checkbox" role="switch" aria-label="Allow continue anyway" ${s.allowContinue !== false ? "checked" : ""} data-set="allowContinue" />
+      </div>
+      <div class="setting stack" id="risky">
+        <div class="between"><div class="col"><span class="t">High-risk hours</span><span class="sub">Pauses are twice as long during the hours urges usually hit.</span></div>
+          <input class="switch" type="checkbox" role="switch" aria-label="High-risk hours" ${s.highRiskOn ? "checked" : ""} data-set="highRiskOn" /></div>
+        ${s.highRiskOn ? `<div class="between"><label class="sub" for="hf" style="font-size:14px;color:var(--text)">From</label>
+          <select id="hf" class="field field-sm" data-set="highRiskFrom">${Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${Number(s.highRiskFrom) === h ? "selected" : ""}>${hourLabel(h)}</option>`).join("")}</select></div>
+        <div class="between"><label class="sub" for="ht" style="font-size:14px;color:var(--text)">Until</label>
+          <select id="ht" class="field field-sm" data-set="highRiskTo">${Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${Number(s.highRiskTo) === h ? "selected" : ""}>${hourLabel(h)}</option>`).join("")}</select></div>
+        ${C.inHighRisk(state) ? `<span class="chip-note warm">You're in your high-risk hours now.</span>` : ""}` : ""}
+      </div>
+      <div class="setting stack" id="person">
+        <div class="col"><span class="t">Someone you can text</span><span class="sub">Adds a “Text” button to the pause screen with a short, discreet message. Stays on this device.</span></div>
+        <div class="row"><input class="field grow" placeholder="Name" maxlength="40" value="${esc(s.supportName)}" data-set="supportName" aria-label="Their name" />
+        <input class="field grow" placeholder="Phone number" inputmode="tel" maxlength="24" value="${esc(s.supportPhone)}" data-set="supportPhone" aria-label="Their phone number" /></div>
       </div>
       <div class="setting">
         <div class="col"><span class="t">Appearance</span><span class="sub">Auto follows your system</span></div>
@@ -467,7 +650,7 @@
     const n = statsNumbers();
     entered("home");
     if (isWide()) {
-      const nav = [["home", "Home"], ["watch", "Watch list"], ["settings", "Settings"], ["recent", "Recent pauses"]];
+      const nav = [["home", "Home"], ["protection", "Protection"], ["watch", "Watch list"], ["plans", "Plans"], ["settings", "Settings"], ["recent", "Recent pauses"]];
       const p = protectionInfo();
       $app.innerHTML = `<div class="desk">
         <nav class="glass desk-nav" aria-label="Pause">
@@ -483,16 +666,19 @@
             <div><h1 style="margin:0;font-size:34px;font-weight:700;letter-spacing:-1.2px">${greeting()}</h1><p style="margin:4px 0 0;font-size:15px" class="sub">Ride out the urge. It always passes.</p></div>
             <button class="btn primary" data-act="practice">Practice a pause</button>
           </div>
+          ${gettingStartedCard()}
           <div class="stat-row">
-            <div class="glass card"><div class="n">${n.total}</div><div class="sub" style="font-size:14px">times you paused</div></div>
-            <div class="glass card"><div class="n">${n.ridden}</div><div class="sub" style="font-size:14px">rode it all the way out</div></div>
-            <div class="glass card"><div class="n">${n.streak}</div><div class="sub" style="font-size:14px">current streak</div></div>
+            <div class="glass card"><div class="n">${n.ridden}</div><div class="sub" style="font-size:14px">urges ridden out</div></div>
+            <div class="glass card"><div class="n">${n.week}</div><div class="sub" style="font-size:14px">this week</div></div>
+            <div class="glass card"><div class="n">${n.stretch}</div><div class="sub" style="font-size:14px">current stretch · longest ${n.longest}</div></div>
           </div>
-          ${fallNote() ? `<div>${fallNote()}</div>` : ""}
+          ${dropNote(n) || fallNote() ? `<div class="row" style="flex-wrap:wrap">${dropNote(n)}${fallNote()}</div>` : ""}
+          ${quitCard()}
           ${pendingCard()}
+          ${hardMomentCard()}
           <div class="desk-cols">
             ${settingsCard()}
-            <div style="display:flex;flex-direction:column;gap:16px">${watchCard()}${recentCard()}</div>
+            <div style="display:flex;flex-direction:column;gap:16px">${builtinCard()}${watchCard()}${plansCard()}${recentCard()}</div>
           </div>
           ${exitBlock()}
         </main>
@@ -502,17 +688,23 @@
     $app.innerHTML = `<div class="screen">
       <header class="brand">${mark()}<div class="col"><span class="brand-name">Pause</span><span class="sub" style="font-size:14px">Ride out the urge. It always passes.</span></div></header>
       ${protectionCard()}
+      ${gettingStartedCard()}
       <section class="glass card" style="display:flex;flex-direction:column;gap:14px;padding:18px">
-        <div class="row" style="align-items:baseline"><span class="big-num">${n.total}</span><span style="font-size:15px;font-weight:600">times you paused</span></div>
+        <div class="row" style="align-items:baseline"><span class="big-num">${n.ridden}</span><span style="font-size:15px;font-weight:600">urges ridden out</span></div>
         <div class="grid2">
-          <div class="tile"><div class="n">${n.ridden}</div><div class="small">rode it all the way out</div></div>
-          <div class="tile"><div class="n">${n.streak}</div><div class="small">current streak</div></div>
+          <div class="tile"><div class="n">${n.week}</div><div class="small">this week</div></div>
+          <div class="tile"><div class="n">${n.stretch}</div><div class="small">current stretch · longest ${n.longest}</div></div>
         </div>
+        ${dropNote(n)}
         ${fallNote()}
         <button class="btn primary block" data-act="practice">Practice a pause</button>
       </section>
+      ${hardMomentCard()}
+      ${quitCard()}
       ${pendingCard()}
+      ${builtinCard()}
       ${watchCard()}
+      ${plansCard()}
       ${recentCard()}
       ${settingsCard()}
       ${exitBlock()}
@@ -597,7 +789,62 @@
   }
 
   function escalationChip(ap) {
-    return ap.multiplier > 1 ? `<span class="chip-note warm" style="align-self:center">This pause is ${ap.multiplier}× longer: you came back within 30 minutes.</span>` : "";
+    return ap.multiplier > 1 ? `<span class="chip-note warm selfc">This pause is ${ap.multiplier}× longer: you came back within 30 minutes.</span>` : "";
+  }
+
+  function currentSession() {
+    const id = state.activePause ? state.activePause.id : state.lastPauseId;
+    return state.sessions.find((x) => x.id === id) || null;
+  }
+
+  function scale(which) {
+    return `<div class="scale" role="group" aria-label="Urge strength from 1 to 10">${Array.from({ length: 10 }, (_, k) => `<button data-act="rate" data-w="${which}" data-v="${k + 1}">${k + 1}</button>`).join("")}</div>
+      <div class="scale-ends"><span>a little</span><span>overwhelming</span></div>`;
+  }
+
+  function urgeBlock() {
+    const s = currentSession();
+    if (s && s.urgeBefore) return `<span class="chip-note ok js-urge selfc">Urge noted: ${s.urgeBefore}/10. Notice how it changes.</span>`;
+    return `<div class="glass card js-urge" style="display:flex;flex-direction:column;gap:8px;padding:14px 16px;width:100%;box-sizing:border-box">
+      <span style="font-weight:600;font-size:15px">How strong is the urge right now?</span>${scale("before")}</div>`;
+  }
+
+  function afterBlock() {
+    const s = currentSession();
+    if (!s) return "";
+    if (s.urgeAfter) {
+      const drop = s.urgeBefore ? s.urgeBefore - s.urgeAfter : null;
+      return `<div class="glass card js-after" style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 18px">
+        ${s.urgeBefore ? `<span class="drop">${s.urgeBefore} → ${s.urgeAfter}</span>` : `<span class="drop">${s.urgeAfter}/10</span>`}
+        <span class="sub" style="text-align:center">${drop > 0 ? "The urge came down. It always does, if you give it time." : drop === 0 ? "Still there, and you still didn't act on it. That's the skill." : "It's okay if it's still strong. You rode it out anyway."}</span></div>`;
+    }
+    return `<div class="glass card js-after" style="display:flex;flex-direction:column;gap:8px;padding:14px 16px;width:100%;box-sizing:border-box">
+      <span style="font-weight:600;font-size:15px">How strong is it now?</span>${scale("after")}</div>`;
+  }
+
+  function planBlock(ap) {
+    if (!state.plans.length) return "";
+    const p = state.plans[Math.abs(Number(ap && ap.id) || 0) % state.plans.length];
+    return `<div class="plan" style="width:100%;box-sizing:border-box"><span class="eyebrow" style="display:block;margin-bottom:4px">Your plan</span>${planText(p)}</div>`;
+  }
+
+  function textButton(block) {
+    const s = state.settings;
+    if (!s.supportPhone) return "";
+    return `<button class="btn soft ${block ? "block" : ""}" data-act="textsomeone"><span aria-hidden="true">💬</span>Text ${esc(s.supportName || "my person")}</button>`;
+  }
+
+  function riskyChip(ap) {
+    return ap && ap.risky ? `<span class="chip-note warm selfc">High-risk hours: this pause is twice as long.</span>` : "";
+  }
+
+  function textSomeone() {
+    const s = state.settings;
+    const phone = String(s.supportPhone || "").replace(/[^0-9+]/g, "");
+    if (!phone) return;
+    const msg = "Hey, having a rough moment. Could you call or text me when you can?";
+    if (Platform.sendText) return Platform.sendText(phone, msg);
+    location.href = "sms:" + phone + "?&body=" + encodeURIComponent(msg);
   }
 
   function renderPause() {
@@ -614,13 +861,15 @@
           <div style="flex:1 1 380px;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:20px">
             <h1>Hold on. Let's give this a minute.</h1>
             <p style="margin:0;font-size:17px;line-height:1.55;max-width:440px" class="sub">Nothing here is judging you. Pick something to do while the urge burns itself out.</p>
-            ${escalationChip(ap)}
+            ${escalationChip(ap)}${riskyChip(ap)}
+            ${urgeBlock()}
+            ${planBlock(ap)}
             <div style="display:flex;align-items:center;gap:24px;flex-wrap:wrap">
               ${timerSvg("lg")}
               <div class="col" style="gap:6px"><span style="font-size:14px;font-weight:600;color:var(--link)" class="js-lockline">${remaining() ? "Locked until the pause ends" : "You made it through"}</span><span class="sub">${plural(C.stats(state).ridden, "urge", "urges")} ridden out so far</span></div>
             </div>
           </div>
-          <div style="flex:1 1 480px;min-width:0">${wayTiles(true)}</div>
+          <div style="flex:1 1 480px;min-width:0;display:flex;flex-direction:column;gap:12px">${wayTiles(true)}${textButton(false)}</div>
         </div>
         <div class="foot">
           ${remaining() ? "" : lockOrGo()}
@@ -636,9 +885,12 @@
         <h1 class="h1">Hold on. Let's give this a minute.</h1>
         <p class="lead">Nothing here is judging you. Pick something while the urge burns out.</p>
       </div>
-      ${escalationChip(ap)}
+      ${escalationChip(ap)}${riskyChip(ap)}
+      ${urgeBlock()}
       ${timerSvg()}
+      ${planBlock(ap)}
       ${wayTiles(false)}
+      ${textButton(true)}
       ${lockOrGo()}
       <div class="foot">
         <button class="btn exit block" style="height:52px;border-radius:26px;font-size:17px" data-act="emergency"><span aria-hidden="true">🚨</span>Emergency exit</button>
@@ -707,16 +959,88 @@
     const practice = isPractice(ap.hit);
     const host = targetName(ap);
     const st = C.stats(state);
+    ui.feel = new Set();
+    ui.doneAp = ap;
+    const canContinue = !practice && state.settings.allowContinue !== false && ap.target !== undefined && (ap.target || isApp(ap.hit));
     $app.innerHTML = `<div class="screen center" style="position:relative;overflow:hidden">${confetti()}
       <span class="big-em" aria-hidden="true">🌅</span>
       <h1 class="end-title">You rode it out.</h1>
-      <p class="end-body">That's ${plural(st.ridden, "urge", "urges")} ridden out. This one didn't get to decide for you.${st.streak > 1 ? ` ${st.streak} days in a row.` : ""}</p>
+      <p class="end-body">That's ${plural(st.ridden, "urge", "urges")} ridden out. This one didn't get to decide for you.</p>
+      ${afterBlock()}
       <div class="end-actions">
         <button class="btn primary lg block" data-act="safe">Take me somewhere better →</button>
         <button class="btn ghost lg block" data-act="home">${practice ? "Back to Pause home" : "Open Pause home"}</button>
       </div>
-      ${!practice && ap.target !== undefined && (ap.target || isApp(ap.hit)) ? `<button class="linkish" data-act="continue" data-target="${esc(ap.target)}" data-hit="${esc(ap.hit)}">Continue to ${esc(host)} anyway</button>
-        <p class="caption">That lets it through for 10 minutes. Back in a pause within 30 minutes? The next one doubles.</p>` : ""}
+      ${canContinue ? `<div class="js-reflect" style="display:flex;flex-direction:column;align-items:center;gap:6px">
+        <button class="linkish" data-act="reflect">Continue anyway</button>
+        <p class="caption">Back in a pause within 30 minutes? The next one doubles.</p></div>` : ""}
+    </div>`;
+  }
+
+  function reflectBlock(ap) {
+    const host = targetName(ap);
+    return `<div class="glass card js-reflect" style="display:flex;flex-direction:column;gap:10px;padding:16px;width:100%;box-sizing:border-box;text-align:left">
+      <span style="font-weight:600;font-size:15px">Before you go: what are you really after right now?</span>
+      <div class="feel">${FEELINGS.map((f) => `<button data-act="feel" data-v="${esc(f)}" aria-pressed="false">${esc(f)}</button>`).join("")}</div>
+      <span class="small">Naming it takes the edge off. Is there another way to get that?</span>
+      <button class="btn soft sm js-go" style="align-self:flex-start" data-act="continue" data-target="${esc(ap.target)}" data-hit="${esc(ap.hit)}" disabled>Continue to ${esc(host)} for 10 minutes</button>
+      ${textButton(false)}
+    </div>`;
+  }
+
+  /* ------------------------------- slip & support ------------------------------ */
+
+  function renderSlip() {
+    view = "slip";
+    clearInterval(tick);
+    stopActivity();
+    Platform.setLocked(false);
+    ui = { feel: new Set() };
+    entered("slip");
+    const n = statsNumbers();
+    $app.innerHTML = `<div class="screen" style="gap:16px">
+      <div class="topbar"><button class="glass icon-btn" aria-label="Back to Pause home" data-act="home">${ICON.back}</button><span class="spacer"></span></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center">
+        <span class="big-em" aria-hidden="true">🌱</span>
+        <h1 class="h1">A slip is information, not a verdict.</h1>
+        <p class="lead">Everything you've built still counts: ${plural(n.ridden, "urge", "urges")} ridden out, and your longest stretch of ${n.longest} stays on the record. Let's learn from this one.</p>
+      </div>
+      <section class="glass card" style="display:flex;flex-direction:column;gap:10px">
+        <span class="h2">What was going on just before?</span>
+        <div class="feel">${FEELINGS.map((f) => `<button data-act="feel" data-v="${esc(f)}" aria-pressed="false">${esc(f)}</button>`).join("")}</div>
+        <textarea class="field js-note" maxlength="280" placeholder="Anything else you noticed? Time, place, what led up to it. Stays on this device."></textarea>
+      </section>
+      <section class="glass card" style="display:flex;flex-direction:column;gap:10px">
+        <span class="h2">One small next step</span>
+        <div class="row" style="flex-wrap:wrap;gap:8px">
+          <button class="btn soft sm" data-act="slipgoto" data-k="plans">Write an if-then plan</button>
+          <button class="btn soft sm" data-act="slipgoto" data-k="risky">Set high-risk hours</button>
+          <button class="btn soft sm" data-act="support">Get support</button>
+        </div>
+      </section>
+      <div class="end-actions">
+        <button class="btn primary lg block" data-act="saveslip">Save and go home</button>
+        <button class="btn ghost lg block" data-act="home">Go home without saving</button>
+      </div>
+      <p class="caption">Be as kind to yourself as you'd be to a friend. Shame makes the next urge louder; curiosity makes it quieter.</p>
+    </div>`;
+  }
+
+  function renderSupport() {
+    view = "support";
+    clearInterval(tick);
+    stopActivity();
+    Platform.setLocked(false);
+    entered("support");
+    $app.innerHTML = `<div class="screen" style="gap:16px">
+      <div class="topbar"><button class="glass icon-btn" aria-label="Back to Pause home" data-act="home">${ICON.back}</button><span class="spacer"></span></div>
+      <div class="col" style="gap:6px"><h1 class="h1">You don't have to do this alone.</h1>
+        <p class="lead">Talking to someone is one of the strongest things you can do. These are free and confidential.</p></div>
+      <section class="glass card" style="display:flex;flex-direction:column">
+        ${SUPPORT.map((x) => `<div class="help-row"><span class="h2" style="font-size:15px">${esc(x.title)}</span><a href="${esc(x.href)}" target="_blank" rel="noopener">${esc(x.line)}</a><span class="sub">${esc(x.note)}</span></div>`).join("")}
+      </section>
+      ${state.settings.supportPhone ? textButton(true) : ""}
+      <p class="caption">Pause is a tool to help you ride out urges. It isn't treatment, and it works best alongside a counselor or a group. Outside the US, your doctor or a local helpline can point you to support near you. If you're in danger, call 911 or your local emergency number.</p>
     </div>`;
   }
 
@@ -1140,12 +1464,80 @@
       case "home": return Platform.openHome && params.get("mode") === "pause" ? Platform.openHome() : renderHome();
       case "continue": {
         const hit = b.getAttribute("data-hit");
+        const sess = currentSession();
+        if (sess && ui.feel && ui.feel.size) sess.feelings = [...ui.feel];
         C.grantPass(state, hit);
         await persist();
         if (isApp(hit) && Platform.openApp) return Platform.openApp(hit.slice(4));
         return Platform.continueTo(b.getAttribute("data-target"));
       }
       case "protect": return Platform.openProtection();
+      case "rate": {
+        const which = b.getAttribute("data-w");
+        C.rateUrge(state, which, Number(b.getAttribute("data-v")));
+        await persist();
+        const box = document.querySelector(which === "after" ? ".js-after" : ".js-urge");
+        if (box) box.outerHTML = which === "after" ? afterBlock() : urgeBlock();
+        return;
+      }
+      case "reflect": {
+        const box = document.querySelector(".js-reflect");
+        if (box && ui.doneAp) box.outerHTML = reflectBlock(ui.doneAp);
+        return;
+      }
+      case "feel": {
+        const v = b.getAttribute("data-v");
+        if (!ui.feel) ui.feel = new Set();
+        if (ui.feel.has(v)) ui.feel.delete(v); else ui.feel.add(v);
+        b.setAttribute("aria-pressed", String(ui.feel.has(v)));
+        const go = document.querySelector(".js-go");
+        if (go) go.disabled = ui.feel.size === 0;
+        return;
+      }
+      case "support": return renderSupport();
+      case "slip": return renderSlip();
+      case "saveslip": {
+        const note = document.querySelector(".js-note");
+        C.logSlip(state, [...(ui.feel || [])], note ? note.value : "");
+        await persist();
+        homeUi.notice = "";
+        renderHome();
+        return;
+      }
+      case "slipgoto": {
+        const k = b.getAttribute("data-k");
+        renderHome();
+        const t = document.getElementById(k);
+        if (t) t.scrollIntoView({ behavior: "smooth", block: "start" });
+        return;
+      }
+      case "textsomeone": return textSomeone();
+      case "unplan": {
+        state.plans.splice(Number(b.getAttribute("data-i")), 1);
+        await persist();
+        return renderHome();
+      }
+      case "hidesetup": state.flags.setupHidden = true; await persist(); return renderHome();
+      case "goto": {
+        const k = b.getAttribute("data-k");
+        homeUi.section = k;
+        const t = document.getElementById(k === "settings" ? "person" : k);
+        if (t) t.scrollIntoView({ behavior: "smooth", block: "start" });
+        return;
+      }
+      case "asknotify": return Platform.askNotify && Platform.askNotify();
+      case "axaccess": return Platform.openAccessibility && Platform.openAccessibility();
+      case "extpage": return Platform.openExtensions && Platform.openExtensions();
+      case "dnsandroid": return Platform.openDns && Platform.openDns(DNS_HOST);
+      case "dnsmac": return Platform.installDnsProfile && Platform.installDnsProfile();
+      case "dnschrome": {
+        try { chrome.tabs.create({ url: "chrome://settings/security" }); } catch (err) { /* not in an extension */ }
+        return;
+      }
+      case "dnsdone": state.flags.dnsDone = true; await persist(); return renderHome();
+      case "dnsundo": state.flags.dnsDone = false; await persist(); return renderHome();
+      case "requestquit": return hold({ kind: "quit", key: "quit", label: "Quit Pause" });
+      case "closequit": homeUi.quitCard = false; return renderHome();
       case "pinning": return Platform.openPinning && Platform.openPinning();
       case "togglewatch": homeUi.showWatch = !homeUi.showWatch; return renderHome();
       case "nav": {
@@ -1188,7 +1580,13 @@
         return hold({ kind: "unwatchapp", key: a.pkg, label: a.label });
       }
       case "applypending": {
-        const ok = C.applyChange(state, Number(b.getAttribute("data-id")));
+        const id = Number(b.getAttribute("data-id"));
+        const pend = state.pending.find((x) => x.id === id);
+        const ok = C.applyChange(state, id);
+        if (ok && pend && pend.kind === "quit") {
+          await persist();
+          if (Platform.quit) return Platform.quit();
+        }
         homeUi.notice = ok ? "" : "Not ready yet.";
         await persist();
         return renderHome();
@@ -1219,6 +1617,20 @@
       }
       return renderHome();
     }
+    const fp = e.target.closest('[data-form="plan"]');
+    if (fp) {
+      e.preventDefault();
+      const when = fp.when.value.trim().replace(/^if\s+/i, "").replace(/,$/, "");
+      const then = fp.then.value.trim().replace(/^(then\s+)?(i'll|i will)\s+/i, "");
+      if (when && then) {
+        state.plans.push({ when: when, then: then, at: Date.now() });
+        await persist();
+      }
+      renderHome();
+      const t = document.getElementById("plans");
+      if (t) t.scrollIntoView({ block: "start" });
+      return;
+    }
     const f = e.target.closest('[data-form="watch"]');
     if (!f) return;
     e.preventDefault();
@@ -1245,7 +1657,8 @@
     const k = e.target.getAttribute && e.target.getAttribute("data-set");
     if (!k) return;
     let v = e.target.type === "checkbox" ? e.target.checked : e.target.value;
-    if (k === "pauseMinutes" || k === "lockDelayMinutes" || k === "afterPauseLockMinutes") v = Number(v);
+    if (k === "pauseMinutes" || k === "lockDelayMinutes" || k === "afterPauseLockMinutes" || k === "highRiskFrom" || k === "highRiskTo") v = Number(v);
+    if (k === "supportPhone") v = String(v).trim();
     if (C.isLoosening(state, k, v)) {
       // Snap the control back; the change waits in "Waiting changes".
       return hold({ kind: "setting", key: k, value: v });
@@ -1253,7 +1666,7 @@
     // A stricter or neutral change cancels any held loosening of the same setting.
     if (state.pending.some((p) => p.kind === "setting" && p.key === k)) state.pending = state.pending.filter((p) => !(p.kind === "setting" && p.key === k));
     await setSetting(k, v);
-    if (k === "pauseMinutes" || k === "escalationEnabled" || k === "lockDelayMinutes" || k === "afterPauseLockMinutes") renderHome();
+    if (["pauseMinutes", "escalationEnabled", "lockDelayMinutes", "afterPauseLockMinutes", "builtinProtection", "safeSearch", "allowContinue", "highRiskOn", "highRiskFrom", "highRiskTo", "supportPhone"].indexOf(k) >= 0) renderHome();
   });
 
   // Desktop shortcuts on the pause screen: 1–4 pick a way through, Esc is the emergency exit.

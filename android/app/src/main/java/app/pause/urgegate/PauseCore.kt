@@ -111,6 +111,121 @@ object PauseCore {
     fun matchAll(url: String, watch: List<String>): String? =
         match(url, watch) ?: matchText(searchTerms(url), watch)
 
+    /* --------------------- built-in protection (see core.js) --------------------- */
+
+    private class Builtin(val sites: HashSet<String>, val roots: List<String>, val words: HashSet<String>, val phrases: List<List<String>>)
+
+    @Volatile
+    private var builtin: Builtin? = null
+
+    private val LEET = mapOf('0' to 'o', '1' to 'i', '3' to 'e', '4' to 'a', '5' to 's', '7' to 't', '@' to 'a', '$' to 's', '!' to 'i')
+    private val marks = Regex("\\p{Mn}+")
+
+    private fun deleet(s: String): String {
+        val sb = StringBuilder(s.length)
+        for (c in s) sb.append(LEET[c] ?: c)
+        return sb.toString()
+    }
+
+    private fun normWord(w: String): String = deleet(w.lowercase()).replace(nonWord, "")
+
+    /** Loads the hidden lists from the app's assets once. Safe to call often. */
+    fun ensureBuiltin(ctx: Context) {
+        if (builtin != null) return
+        synchronized(this) {
+            if (builtin != null) return
+            try {
+                val sites = HashSet<String>(60000)
+                ctx.assets.open("gate/builtin/sites.txt").bufferedReader().useLines { lines ->
+                    lines.forEach { l -> val t = l.trim().lowercase(); if (t.isNotEmpty() && t[0] != '#') sites.add(t) }
+                }
+                val roots = ArrayList<String>(); val words = HashSet<String>(); val phrases = ArrayList<List<String>>()
+                ctx.assets.open("gate/builtin/terms.txt").bufferedReader().useLines { lines ->
+                    lines.forEach { l ->
+                        val t = l.trim().lowercase()
+                        if (t.isEmpty() || t[0] == '#') return@forEach
+                        when {
+                            t[0] == '*' -> roots.add(normWord(t.substring(1)))
+                            t.contains(' ') -> phrases.add(t.split(Regex("\\s+")).map { normWord(it) })
+                            else -> words.add(normWord(t))
+                        }
+                    }
+                }
+                builtin = Builtin(sites, roots, words, phrases)
+            } catch (e: Exception) {
+                // assets missing: built-in protection stays off
+            }
+        }
+    }
+
+    fun tokens(text: String): List<String> {
+        var t = text.lowercase()
+        t = java.text.Normalizer.normalize(t, java.text.Normalizer.Form.NFD).replace(marks, "")
+        val raw = deleet(t).split(nonWord).filter { it.isNotEmpty() }
+        val out = ArrayList<String>()
+        var run = ""
+        for (w in raw) {
+            if (w.length == 1) { run += w; continue }
+            if (run.isNotEmpty()) out.add(run)
+            run = ""
+            out.add(w)
+        }
+        if (run.isNotEmpty()) out.add(run)
+        return out
+    }
+
+    private fun termHit(toks: List<String>): Boolean {
+        val b = builtin ?: return false
+        if (toks.isEmpty()) return false
+        for (w in toks) {
+            if (w in b.words) return true
+            for (r in b.roots) if (w.contains(r)) return true
+        }
+        for (ph in b.phrases) {
+            var i = 0
+            while (i + ph.size <= toks.size) {
+                var ok = true
+                for (j in ph.indices) if (toks[i + j] != ph[j]) { ok = false; break }
+                if (ok) return true
+                i++
+            }
+        }
+        return false
+    }
+
+    fun builtinSite(host: String): String? {
+        val b = builtin ?: return null
+        val parts = host.lowercase().removePrefix("www.").split('.')
+        for (i in 0 until parts.size - 1) {
+            val d = parts.subList(i, parts.size).joinToString(".")
+            if (d in b.sites) return d
+        }
+        return null
+    }
+
+    fun builtinText(text: String): Boolean = builtin != null && !isRecovery(text) && termHit(tokens(text))
+
+    fun builtinUrl(url: String): String? {
+        if (builtin == null) return null
+        val (host, hostPath) = parse(url)
+        if (host.isEmpty()) return null
+        builtinSite(host)?.let { return "builtin:$it" }
+        val hp = hostPath.replace('/', ' ')
+        if (!isRecovery(hp) && termHit(tokens(hp))) return "builtin:$host"
+        if (builtinText(searchTerms(url))) return "builtin:search"
+        return null
+    }
+
+    private fun builtinOn(state: JSONObject?): Boolean =
+        state?.optJSONObject("settings")?.optBoolean("builtinProtection", true) != false
+
+    /** Everything Pause watches: the user's list, then built-in protection. */
+    fun check(url: String, state: JSONObject?): String? =
+        matchAll(url, watchList(state)) ?: if (builtinOn(state)) builtinUrl(url) else null
+
+    fun checkText(text: String, state: JSONObject?): String? =
+        matchText(text, watchList(state)) ?: if (builtinOn(state) && builtinText(text)) "builtin:search" else null
+
     fun watchList(state: JSONObject?): List<String> {
         val arr = state?.optJSONArray("watch") ?: return DEFAULT_WATCH
         val out = ArrayList<String>(arr.length())

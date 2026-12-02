@@ -59,6 +59,7 @@ class UrgeWatchService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
+        Thread { PauseCore.ensureBuiltin(this) }.start()
         reload()
         PauseStore.prefs(this).registerOnSharedPreferenceChangeListener(prefsListener)
         launchers = try {
@@ -142,8 +143,7 @@ class UrgeWatchService : AccessibilityService() {
         val text = readUrl(root, ids)?.trim() ?: return
         if (text.isEmpty()) return
 
-        val watch = PauseCore.watchList(state)
-        val hit = (if (text.contains(' ')) PauseCore.matchText(text, watch) else PauseCore.matchAll(text, watch)) ?: return
+        val hit = (if (text.contains(' ')) PauseCore.checkText(text, state) else PauseCore.check(text, state)) ?: return
         if (PauseCore.hasPass(state, hit, now)) return
 
         val key = "$pkg|$text"
@@ -162,7 +162,7 @@ class UrgeWatchService : AccessibilityService() {
         val vid = node?.viewIdResourceName
         val isAddressBar = vid != null && BROWSER_URL_IDS[pkg]?.contains(vid) == true
         if (!isAddressBar && !looksLikeSearchBox(node, e)) return
-        val hit = PauseCore.matchText(typed, PauseCore.watchList(state)) ?: return
+        val hit = PauseCore.checkText(typed, state) ?: return
         if (PauseCore.hasPass(state, hit, now)) return
         val key = "search|$pkg|$hit"
         if (key == lastKey && now - lastAt < 4000) return

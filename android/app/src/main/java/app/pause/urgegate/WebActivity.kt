@@ -85,6 +85,12 @@ abstract class WebActivity : ComponentActivity() {
         }
     }
 
+    private val notifyPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+            requestingPermission = false
+            js("window.PauseApp && window.PauseApp.refresh()")
+        }
+
     private val micPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             requestingPermission = false
@@ -331,6 +337,67 @@ abstract class WebActivity : ComponentActivity() {
         @JavascriptInterface
         fun stopListening() {
             runOnUiThread { this@WebActivity.stopListening() }
+        }
+
+        /** "family" when Private DNS points at a family filter, "custom", or "off". */
+        @JavascriptInterface
+        fun dnsStatus(): String {
+            return try {
+                val mode = Settings.Global.getString(contentResolver, "private_dns_mode") ?: ""
+                val host = (Settings.Global.getString(contentResolver, "private_dns_specifier") ?: "").lowercase()
+                when {
+                    mode == "hostname" && (host.contains("family") || host.contains("adult-filter") || host.contains("cleanbrowsing")) -> "family"
+                    mode == "hostname" && host.isNotEmpty() -> "custom"
+                    else -> "off"
+                }
+            } catch (e: Exception) {
+                "unknown"
+            }
+        }
+
+        @JavascriptInterface
+        fun openDnsSettings(hostname: String) {
+            runOnUiThread {
+                try {
+                    val cm = getSystemService(android.content.ClipboardManager::class.java)
+                    cm?.setPrimaryClip(android.content.ClipData.newPlainText("Private DNS", hostname))
+                } catch (e: Exception) {
+                    // clipboard unavailable
+                }
+                try {
+                    startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS))
+                } catch (e: Exception) {
+                    startActivity(Intent(Settings.ACTION_SETTINGS))
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun sendText(phone: String, body: String) {
+            runOnUiThread {
+                try {
+                    startActivity(
+                        Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(phone)))
+                            .putExtra("sms_body", body)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
+                } catch (e: Exception) {
+                    openExternal("tel:" + phone)
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun canNotify(): Boolean = PauseCheckJob.canNotify(this@WebActivity)
+
+        @JavascriptInterface
+        fun askNotify() {
+            runOnUiThread {
+                if (android.os.Build.VERSION.SDK_INT >= 33) {
+                    requestingPermission = true
+                    notifyPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
         }
 
         @JavascriptInterface

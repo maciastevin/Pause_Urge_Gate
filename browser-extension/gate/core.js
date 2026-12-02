@@ -39,6 +39,14 @@
         appearance: "auto",
         lockDelayMinutes: 30,
         afterPauseLockMinutes: 60,
+        builtinProtection: true,
+        safeSearch: true,
+        allowContinue: true,
+        highRiskOn: false,
+        highRiskFrom: 22,
+        highRiskTo: 5,
+        supportName: "",
+        supportPhone: "",
       },
       watch: DEFAULT_WATCH.slice(),
       watchApps: DEFAULT_WATCH_APPS.map((a) => Object.assign({}, a)),
@@ -47,6 +55,10 @@
       activePause: null,
       pending: [],
       added: {},
+      plans: [],
+      slips: [],
+      flags: {},
+      createdAt: Date.now(),
     };
   }
 
@@ -63,7 +75,18 @@
       activePause: s.activePause && typeof s.activePause === "object" ? s.activePause : null,
       pending: Array.isArray(s.pending) ? s.pending : [],
       added: s.added && typeof s.added === "object" ? s.added : {},
+      plans: Array.isArray(s.plans) ? s.plans.filter((p) => p && (p.when || p.then)) : [],
+      slips: Array.isArray(s.slips) ? s.slips : [],
+      flags: s.flags && typeof s.flags === "object" ? s.flags : {},
+      createdAt: Number(s.createdAt) || firstSeen(s) || Date.now(),
+      lastPauseId: s.lastPauseId || null,
     };
+  }
+
+  function firstSeen(s) {
+    let t = 0;
+    for (const x of (s && s.sessions) || []) if (x.at && (!t || x.at < t)) t = x.at;
+    return t;
   }
 
   function cleanEntry(x) {
@@ -167,6 +190,150 @@
     return match(url, watch) || matchText(searchTerms(url), watch);
   }
 
+  /* --------------------------- built-in protection ---------------------------
+   * A hidden list of adult sites and search terms that ships with Pause, so
+   * nobody has to write out what tempts them. Never shown in the app.
+   * Loaded once per platform with loadBuiltin(sitesText, termsText).
+   */
+  let BUILTIN = null;
+
+  const LEET = { "0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", "$": "s", "!": "i" };
+
+  function loadBuiltin(sitesText, termsText) {
+    const sites = new Set();
+    String(sitesText || "").split(/\r?\n/).forEach((l) => {
+      l = l.trim().toLowerCase();
+      if (l && l[0] !== "#") sites.add(l);
+    });
+    const roots = [], words = new Set(), phrases = [];
+    String(termsText || "").split(/\r?\n/).forEach((l) => {
+      l = l.trim().toLowerCase();
+      if (!l || l[0] === "#") return;
+      if (l[0] === "*") roots.push(normWord(l.slice(1)));
+      else if (l.indexOf(" ") > 0) phrases.push(l.split(/\s+/).map(normWord));
+      else words.add(normWord(l));
+    });
+    BUILTIN = { sites: sites, roots: roots, words: words, phrases: phrases };
+    return BUILTIN;
+  }
+
+  function builtinLoaded() { return !!BUILTIN; }
+  function builtinCounts() { return BUILTIN ? { sites: BUILTIN.sites.size, terms: BUILTIN.roots.length + BUILTIN.words.size + BUILTIN.phrases.length } : { sites: 0, terms: 0 }; }
+
+  function normWord(w) {
+    let out = "";
+    for (const ch of String(w).toLowerCase()) out += LEET[ch] || ch;
+    return out.replace(/[^a-z0-9]+/g, "");
+  }
+
+  /** Lower-cased, de-leeted words; runs of single letters ("p o r n") are joined. */
+  function tokens(text) {
+    let t = String(text || "").toLowerCase();
+    try { t = t.normalize("NFD").replace(/[\u0300-\u036f]/g, ""); } catch (e) { /* old engine */ }
+    let leet = "";
+    for (const ch of t) leet += LEET[ch] || ch;
+    const raw = leet.split(/[^a-z0-9]+/).filter(Boolean);
+    const out = [];
+    let run = "";
+    for (const w of raw) {
+      if (w.length === 1) { run += w; continue; }
+      if (run.length >= 3) out.push(run);
+      else if (run) out.push(run);
+      run = "";
+      out.push(w);
+    }
+    if (run) out.push(run);
+    return out;
+  }
+
+  function termHit(toks) {
+    if (!BUILTIN || !toks.length) return false;
+    for (const w of toks) {
+      if (BUILTIN.words.has(w)) return true;
+      for (const r of BUILTIN.roots) if (w.indexOf(r) >= 0) return true;
+    }
+    for (const ph of BUILTIN.phrases) {
+      for (let i = 0; i + ph.length <= toks.length; i++) {
+        let ok = true;
+        for (let j = 0; j < ph.length; j++) if (toks[i + j] !== ph[j]) { ok = false; break; }
+        if (ok) return true;
+      }
+    }
+    return false;
+  }
+
+  /** The listed site a host belongs to, or null. */
+  function builtinSite(host) {
+    if (!BUILTIN || !host) return null;
+    const parts = String(host).toLowerCase().replace(/^www\./, "").split(".");
+    for (let i = 0; i < parts.length - 1; i++) {
+      const d = parts.slice(i).join(".");
+      if (BUILTIN.sites.has(d)) return d;
+    }
+    return null;
+  }
+
+  /** True when free text (a search) looks like a search for adult content. */
+  function builtinText(text) {
+    if (!BUILTIN || isRecovery(text)) return false;
+    return termHit(tokens(text));
+  }
+
+  /** Built-in check of a URL. Returns a discreet hit ("builtin:<host>") or null. */
+  function builtinUrl(url) {
+    if (!BUILTIN) return null;
+    const p = parseUrl(url);
+    if (!p.host) return null;
+    const site = builtinSite(p.host);
+    if (site) return "builtin:" + site;
+    const hp = p.host + " " + p.path;
+    if (!isRecovery(hp) && termHit(tokens(hp))) return "builtin:" + p.host;
+    if (builtinText(searchTerms(url))) return "builtin:search";
+    return null;
+  }
+
+  function isBuiltinHit(hit) { return String(hit || "").indexOf("builtin:") === 0; }
+
+  /* ---------------------------- SafeSearch ---------------------------------- */
+  /** The same URL with SafeSearch forced on, or null if it already is / isn't a search. */
+  function safeSearchUrl(url) {
+    let u;
+    try { u = new URL(url); } catch (e) { return null; }
+    const h = u.hostname.replace(/^www\./, "");
+    const set = (k, v) => { if (u.searchParams.get(k) === v) return false; u.searchParams.set(k, v); return true; };
+    let changed = false;
+    if (/^google\.[a-z.]+$/.test(h) && /^\/(search|images)?$/.test(u.pathname) && u.searchParams.has("q")) changed = set("safe", "active");
+    else if (h === "bing.com" && /^\/(search|images|videos)/.test(u.pathname)) changed = set("adlt", "strict");
+    else if (h === "duckduckgo.com" && u.searchParams.has("q")) changed = set("kp", "1");
+    else if ((h === "search.yahoo.com" || h === "images.search.yahoo.com" || h === "video.search.yahoo.com") && u.searchParams.has("p")) changed = set("vm", "r");
+    else if (h === "search.brave.com" && u.searchParams.has("q")) changed = set("safesearch", "strict");
+    else if (h === "yandex.com" || h === "yandex.ru") changed = set("family", "yes");
+    return changed ? u.toString() : null;
+  }
+
+  /* ---------------------------- high-risk hours ----------------------------- */
+  function inHighRisk(state, now) {
+    const s = state.settings;
+    if (!s.highRiskOn) return false;
+    const h = new Date(now || Date.now()).getHours();
+    const a = clamp(s.highRiskFrom, 0, 23), b = clamp(s.highRiskTo, 0, 23);
+    if (a === b) return true;
+    return a < b ? h >= a && h < b : h >= a || h < b;
+  }
+
+  /** Everything Pause watches: the user's list, then built-in protection. */
+  function check(url, state) {
+    const hit = matchAll(url, state.watch);
+    if (hit) return hit;
+    return state.settings.builtinProtection === false ? null : builtinUrl(url);
+  }
+
+  function checkText(text, state) {
+    const hit = matchText(text, state.watch);
+    if (hit) return hit;
+    return state.settings.builtinProtection !== false && builtinText(text) ? "builtin:search" : null;
+  }
+
   function clamp(n, lo, hi) {
     n = Number(n);
     if (!isFinite(n)) n = lo;
@@ -180,7 +347,8 @@
   /** Fall-timer escalation for a pause starting now. */
   function escalation(state, now) {
     now = now || Date.now();
-    const base = clamp(state.settings.pauseMinutes, 1, 15);
+    const risky = inHighRisk(state, now);
+    const base = clamp(state.settings.pauseMinutes, 1, 15) * (risky ? 2 : 1);
     let level = 0;
     if (state.settings.escalationEnabled) {
       const ss = state.sessions.slice().sort((a, b) => sessionTime(b) - sessionTime(a));
@@ -194,7 +362,7 @@
     }
     level = Math.min(level, 6);
     const multiplier = Math.pow(2, level);
-    return { level: level, multiplier: multiplier, base: base, minutes: Math.min(base * multiplier, MAX_PAUSE_MINUTES) };
+    return { level: level, multiplier: multiplier, base: base, risky: risky, minutes: Math.min(base * multiplier, MAX_PAUSE_MINUTES) };
   }
 
   /** Starts (or resumes) a pause. Mutates state. Returns the active pause. */
@@ -218,6 +386,7 @@
       endsAt: now + esc.minutes * 60 * 1000,
       minutes: esc.minutes,
       multiplier: esc.multiplier,
+      risky: !!esc.risky,
     };
     return state.activePause;
   }
@@ -231,6 +400,7 @@
       s.path = path || "none";
       s.completed = !!completed;
     }
+    state.lastPauseId = ap.id;
     state.activePause = null;
   }
 
@@ -250,17 +420,49 @@
     return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate();
   }
 
-  function stats(state) {
+  const DAY_MS = 24 * 60 * 60 * 1000;
+
+  /** Urge rating for the active pause: which: "before" | "after". */
+  function rateUrge(state, which, value) {
+    const ap = state.activePause;
+    const id = ap ? ap.id : state.lastPauseId;
+    const s = state.sessions.find((x) => x.id === id);
+    if (!s) return;
+    s[which === "after" ? "urgeAfter" : "urgeBefore"] = clamp(value, 1, 10);
+  }
+
+  function logSlip(state, feelings, note, now) {
+    now = now || Date.now();
+    state.slips.push({ at: now, feelings: (feelings || []).slice(0, 8), note: String(note || "").slice(0, 280) });
+    if (state.slips.length > 365) state.slips.splice(0, state.slips.length - 365);
+  }
+
+  function stats(state, now) {
+    now = now || Date.now();
     const done = state.sessions.filter((s) => s.completed);
-    const days = new Set(done.map((s) => dayKey(sessionTime(s))));
-    let streak = 0;
-    const c = new Date();
-    if (!days.has(dayKey(c.getTime()))) c.setDate(c.getDate() - 1);
-    while (days.has(dayKey(c.getTime()))) {
-      streak++;
-      c.setDate(c.getDate() - 1);
-    }
-    return { total: state.sessions.length, ridden: done.length, streak: streak };
+    const real = done.filter((s) => s.trigger !== "Practice run");
+    const weekAgo = now - 7 * DAY_MS;
+    const week = real.filter((s) => sessionTime(s) >= weekAgo).length;
+    const rated = real.filter((s) => s.urgeBefore && s.urgeAfter);
+    const avgDrop = rated.length ? Math.round((rated.reduce((a, s) => a + (s.urgeBefore - s.urgeAfter), 0) / rated.length) * 10) / 10 : null;
+    // Stretches between slips. A slip never erases the record.
+    const start = state.createdAt || now;
+    const marks = [start].concat(state.slips.map((x) => x.at).filter((t) => t >= start).sort((a, b) => a - b));
+    let longest = 0;
+    for (let i = 1; i < marks.length; i++) longest = Math.max(longest, marks[i] - marks[i - 1]);
+    const current = now - marks[marks.length - 1];
+    longest = Math.max(longest, current);
+    return {
+      total: state.sessions.length,
+      ridden: real.length,
+      week: week,
+      avgDrop: avgDrop,
+      ratedCount: rated.length,
+      currentDays: Math.floor(current / DAY_MS),
+      longestDays: Math.floor(longest / DAY_MS),
+      slips: state.slips.length,
+      streak: Math.floor(current / DAY_MS),
+    };
   }
 
   function safeUrl(u) {
@@ -296,7 +498,15 @@
     switch (key) {
       case "escalationEnabled":
       case "strictLock":
-        return !!s[key] && !value;
+      case "builtinProtection":
+      case "safeSearch":
+      case "highRiskOn":
+        return s[key] !== false && !!s[key] !== !!value && !value;
+      case "allowContinue":
+        return !s[key] && !!value;
+      case "highRiskFrom":
+      case "highRiskTo":
+        return !!s.highRiskOn && Number(value) !== Number(s[key]);
       case "pauseMinutes":
       case "lockDelayMinutes":
       case "afterPauseLockMinutes":
@@ -371,5 +581,7 @@
     FRESH_MS, PENDING_TTL_MS, lockoutUntil, isLoosening, markAdded, isFresh, readyTime, requestChange, prunePending, cancelChange, applyChange,
     defaults, normalize, cleanEntry, parseUrl, match, matchText, matchAll, searchTerms, isRecovery, clamp, escalation,
     startPause, finishPause, grantPass, hasPass, stats, safeUrl,
+    loadBuiltin, builtinLoaded, builtinCounts, builtinSite, builtinText, builtinUrl, isBuiltinHit, tokens,
+    safeSearchUrl, inHighRisk, check, checkText, rateUrge, logSlip,
   };
 })(typeof globalThis !== "undefined" ? globalThis : this);

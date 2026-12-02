@@ -2,6 +2,7 @@
 // and, on a watch-list match, covers the screen with the pause.
 // The pause UI is the shared web gate in Resources/gate (from browser-extension/gate).
 
+import ApplicationServices
 import Cocoa
 import ServiceManagement
 import WebKit
@@ -138,6 +139,132 @@ enum Core {
         match(url, watch) ?? matchText(searchTerms(url), watch)
     }
 
+    // MARK: built-in protection (see core.js)
+
+    struct Builtin {
+        var sites = Set<String>()
+        var roots: [String] = []
+        var words = Set<String>()
+        var phrases: [[String]] = []
+    }
+
+    static var builtin: Builtin?
+    static let leet: [Character: Character] = ["0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", "$": "s", "!": "i"]
+
+    static func deleet(_ s: String) -> String { String(s.map { leet[$0] ?? $0 }) }
+
+    static func normWord(_ w: String) -> String {
+        deleet(w.lowercased()).filter { ($0 >= "a" && $0 <= "z") || ($0 >= "0" && $0 <= "9") }
+    }
+
+    static func loadBuiltin(root: URL) {
+        guard let sitesText = try? String(contentsOf: root.appendingPathComponent("builtin/sites.txt"), encoding: .utf8),
+              let termsText = try? String(contentsOf: root.appendingPathComponent("builtin/terms.txt"), encoding: .utf8) else {
+            Log.write("Built-in lists missing")
+            return
+        }
+        var b = Builtin()
+        for l in sitesText.split(separator: "\n") {
+            let t = l.trimmingCharacters(in: .whitespaces).lowercased()
+            if !t.isEmpty && !t.hasPrefix("#") { b.sites.insert(t) }
+        }
+        for l in termsText.split(separator: "\n") {
+            let t = l.trimmingCharacters(in: .whitespaces).lowercased()
+            if t.isEmpty || t.hasPrefix("#") { continue }
+            if t.hasPrefix("*") { b.roots.append(normWord(String(t.dropFirst()))) }
+            else if t.contains(" ") { b.phrases.append(t.split(separator: " ").map { normWord(String($0)) }) }
+            else { b.words.insert(normWord(t)) }
+        }
+        builtin = b
+        Log.write("Built-in protection: \(b.sites.count) sites, \(b.roots.count + b.words.count + b.phrases.count) terms")
+    }
+
+    static func tokens(_ text: String) -> [String] {
+        let t = deleet(text.lowercased().folding(options: .diacriticInsensitive, locale: nil))
+        let raw = t.components(separatedBy: CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyz0123456789").inverted).filter { !$0.isEmpty }
+        var out: [String] = []
+        var run = ""
+        for w in raw {
+            if w.count == 1 { run += w; continue }
+            if !run.isEmpty { out.append(run) }
+            run = ""
+            out.append(w)
+        }
+        if !run.isEmpty { out.append(run) }
+        return out
+    }
+
+    static func termHit(_ toks: [String]) -> Bool {
+        guard let b = builtin, !toks.isEmpty else { return false }
+        for w in toks {
+            if b.words.contains(w) { return true }
+            for r in b.roots where w.contains(r) { return true }
+        }
+        for ph in b.phrases where ph.count <= toks.count {
+            for i in 0...(toks.count - ph.count) where Array(toks[i..<(i + ph.count)]) == ph { return true }
+        }
+        return false
+    }
+
+    static func isRecovery(_ text: String) -> Bool { words(text).contains(where: { recoveryWords.contains($0) }) }
+
+    static func builtinSite(_ host: String) -> String? {
+        guard let b = builtin else { return nil }
+        var h = host.lowercased()
+        if h.hasPrefix("www.") { h.removeFirst(4) }
+        let parts = h.split(separator: ".").map(String.init)
+        if parts.count < 2 { return nil }
+        for i in 0..<(parts.count - 1) {
+            let d = parts[i...].joined(separator: ".")
+            if b.sites.contains(d) { return d }
+        }
+        return nil
+    }
+
+    static func builtinText(_ text: String) -> Bool { builtin != nil && !isRecovery(text) && termHit(tokens(text)) }
+
+    static func builtinUrl(_ url: String) -> String? {
+        if builtin == nil { return nil }
+        let p = parse(url)
+        if p.host.isEmpty { return nil }
+        if let s = builtinSite(p.host) { return "builtin:" + s }
+        let hp = p.hostPath.replacingOccurrences(of: "/", with: " ")
+        if !isRecovery(hp) && termHit(tokens(hp)) { return "builtin:" + p.host }
+        if builtinText(searchTerms(url)) { return "builtin:search" }
+        return nil
+    }
+
+    static func setting(_ st: [String: Any]?, _ key: String) -> Any? { (st?["settings"] as? [String: Any])?[key] }
+
+    static func check(_ url: String, _ st: [String: Any]?) -> String? {
+        if let h = matchAll(url, watchList(st)) { return h }
+        if (setting(st, "builtinProtection") as? Bool) == false { return nil }
+        return builtinUrl(url)
+    }
+
+    /// The same search with SafeSearch forced on, or nil. See safeSearchUrl in core.js.
+    static func safeSearchUrl(_ url: String) -> String? {
+        guard var c = URLComponents(string: url), let host0 = c.host?.lowercased() else { return nil }
+        let host = host0.hasPrefix("www.") ? String(host0.dropFirst(4)) : host0
+        var items = c.queryItems ?? []
+        func has(_ k: String) -> Bool { items.contains { $0.name == k } }
+        func set(_ k: String, _ v: String) -> Bool {
+            if items.contains(where: { $0.name == k && $0.value == v }) { return false }
+            items.removeAll { $0.name == k }
+            items.append(URLQueryItem(name: k, value: v))
+            return true
+        }
+        var changed = false
+        if host.range(of: "^google\\.[a-z.]+$", options: .regularExpression) != nil, ["/search", "/images", "/"].contains(c.path), has("q") { changed = set("safe", "active") }
+        else if host == "bing.com", c.path.hasPrefix("/search") || c.path.hasPrefix("/images") || c.path.hasPrefix("/videos") { changed = set("adlt", "strict") }
+        else if host == "duckduckgo.com", has("q") { changed = set("kp", "1") }
+        else if host.hasSuffix("search.yahoo.com"), has("p") { changed = set("vm", "r") }
+        else if host == "search.brave.com", has("q") { changed = set("safesearch", "strict") }
+        if !changed { return nil }
+        c.queryItems = items
+        return c.url?.absoluteString
+    }
+
     static func watchList(_ st: [String: Any]?) -> [String] {
         guard let arr = st?["watch"] as? [Any] else { return defaultWatch }
         return arr.compactMap { $0 as? String }
@@ -227,6 +354,67 @@ enum Browsers {
                 if r.err.contains("-1743") { denied.insert(bid) } else if r.out != nil { denied.remove(bid) }
                 completion(r.out, r.err)
             }
+        }
+    }
+
+    static func setURL(_ bid: String, _ kind: Kind, _ url: String) {
+        let lit = url.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+        let body: String
+        switch kind {
+        case .safari: body = "set URL of current tab of front window to \"\(lit)\""
+        case .chromium: body = "set URL of active tab of front window to \"\(lit)\""
+        }
+        let src = script(bid, body)
+        queue.async { _ = osascript(src, timeout: 5) }
+    }
+
+    // Firefox has no AppleScript URL access, so read its address bar through Accessibility.
+    static let firefoxIDs: Set<String> = ["org.mozilla.firefox", "org.mozilla.firefoxdeveloperedition", "org.mozilla.nightly", "org.mozilla.librewolf", "app.zen-browser.zen", "net.waterfox.waterfox"]
+
+    static func axTrusted(prompt: Bool) -> Bool {
+        let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
+        return AXIsProcessTrustedWithOptions([key: prompt] as CFDictionary)
+    }
+
+    private static func ax(_ el: AXUIElement, _ attr: String) -> AnyObject? {
+        var v: AnyObject?
+        return AXUIElementCopyAttributeValue(el, attr as CFString, &v) == .success ? v : nil
+    }
+
+    /// The address-bar text of the front Firefox window, or nil.
+    static func firefoxURL(pid: pid_t) -> String? {
+        let app = AXUIElementCreateApplication(pid)
+        guard let win = ax(app, kAXFocusedWindowAttribute) else { return nil }
+        var queue: [(AXUIElement, Int)] = [(win as! AXUIElement, 0)]
+        var seen = 0
+        while !queue.isEmpty && seen < 600 {
+            let (el, depth) = queue.removeFirst()
+            seen += 1
+            let role = ax(el, kAXRoleAttribute) as? String ?? ""
+            if role == "AXTextField" || role == "AXComboBox" {
+                let ident = (ax(el, "AXIdentifier") as? String ?? "").lowercased()
+                let desc = ((ax(el, kAXDescriptionAttribute) as? String ?? "") + " " + (ax(el, kAXTitleAttribute) as? String ?? "")).lowercased()
+                if ident.contains("urlbar") || desc.contains("address") || desc.contains("search with") {
+                    if let v = ax(el, kAXValueAttribute) as? String, !v.isEmpty { return v }
+                }
+            }
+            if depth < 14, let kids = ax(el, kAXChildrenAttribute) as? [AXUIElement] {
+                for k in kids { queue.append((k, depth + 1)) }
+            }
+        }
+        return nil
+    }
+
+    /// Closes the front tab of an app (used for Firefox, which can't be scripted).
+    static func closeTab(pid: pid_t) {
+        let src = CGEventSource(stateID: .hidSystemState)
+        let w: CGKeyCode = 13
+        if let down = CGEvent(keyboardEventSource: src, virtualKey: w, keyDown: true),
+           let up = CGEvent(keyboardEventSource: src, virtualKey: w, keyDown: false) {
+            down.flags = .maskCommand
+            up.flags = .maskCommand
+            down.postToPid(pid)
+            up.postToPid(pid)
         }
     }
 
@@ -340,6 +528,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     func applicationDidFinishLaunching(_ notification: Notification) {
         let ver = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
         Log.write("Launched Pause \(ver) from \(Bundle.main.bundlePath)")
+        if let root = Bundle.main.resourceURL?.appendingPathComponent("gate", isDirectory: true) {
+            DispatchQueue.global(qos: .utility).async {
+                Core.loadBuiltin(root: root)
+            }
+        }
         NSApp.setActivationPolicy(.regular)
         buildMainMenu()
         buildStatusItem()
@@ -372,7 +565,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         appMenu.addItem(item("Practice a pause", #selector(practice), ""))
         appMenu.addItem(.separator())
         appMenu.addItem(NSMenuItem(title: "Hide Pause", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h"))
-        appMenu.addItem(NSMenuItem(title: "Quit Pause", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        appMenu.addItem(item("Quit Pause…", #selector(requestQuit), "q"))
         appItem.submenu = appMenu
 
         let editItem = NSMenuItem()
@@ -442,7 +635,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         loginItem = login
         m.addItem(login)
         m.addItem(.separator())
-        m.addItem(NSMenuItem(title: "Quit Pause", action: #selector(NSApplication.terminate(_:)), keyEquivalent: ""))
+        m.addItem(item("Quit Pause…", #selector(requestQuit), ""))
         s.menu = m
         statusItem = s
     }
@@ -485,6 +678,54 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
     @objc func practice() { showOverlay(target: "", hit: "Practice run") }
 
+    /// Quitting stops protection, so it goes through the settings lock like any loosening change.
+    @objc func requestQuit() { showHome(section: "quit") }
+
+    var firefoxState = "none"
+
+    func dnsProfile() -> String {
+        let uuid1 = UUID().uuidString, uuid2 = UUID().uuidString
+        return """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+        <plist version="1.0"><dict>
+          <key>PayloadContent</key><array><dict>
+            <key>DNSSettings</key><dict>
+              <key>DNSProtocol</key><string>HTTPS</string>
+              <key>ServerURL</key><string>https://family.cloudflare-dns.com/dns-query</string>
+              <key>ServerAddresses</key><array><string>1.1.1.3</string><string>1.0.0.3</string><string>2606:4700:4700::1113</string><string>2606:4700:4700::1003</string></array>
+            </dict>
+            <key>PayloadDisplayName</key><string>Family DNS (Cloudflare 1.1.1.3)</string>
+            <key>PayloadIdentifier</key><string>app.pause.urgegate.dns.settings</string>
+            <key>PayloadType</key><string>com.apple.dnsSettings.managed</string>
+            <key>PayloadUUID</key><string>\(uuid1)</string>
+            <key>PayloadVersion</key><integer>1</integer>
+          </dict></array>
+          <key>PayloadDescription</key><string>Sends DNS lookups to Cloudflare's free family filter, which blocks adult sites and malware on this Mac. Added by Pause. Remove it any time in System Settings › Privacy &amp; Security › Profiles.</string>
+          <key>PayloadDisplayName</key><string>Pause second layer: family DNS</string>
+          <key>PayloadIdentifier</key><string>app.pause.urgegate.dns</string>
+          <key>PayloadRemovalDisallowed</key><false/>
+          <key>PayloadType</key><string>Configuration</string>
+          <key>PayloadUUID</key><string>\(uuid2)</string>
+          <key>PayloadVersion</key><integer>1</integer>
+        </dict></plist>
+        """
+    }
+
+    func installDnsProfile() {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("Pause-Family-DNS.mobileconfig")
+        do {
+            try dnsProfile().write(to: url, atomically: true, encoding: .utf8)
+            NSWorkspace.shared.open(url)
+            // macOS puts downloaded profiles in Settings › Privacy & Security › Profiles for approval.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                if let u = URL(string: "x-apple.systempreferences:com.apple.Profiles-Settings.extension") { NSWorkspace.shared.open(u) }
+            }
+        } catch {
+            Log.write("DNS profile: \(error)")
+        }
+    }
+
     // MARK: web views
 
     func makeWeb() -> WKWebView {
@@ -508,6 +749,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
           window.PauseNative = {
             _state: \(jsString(Store.shared.json)),
             _protect: \(protect),
+            _firefox: '\(firefoxState)',
+            firefoxStatus: function () { return this._firefox; },
+            openAccessibility: function () { post({ op: 'axaccess' }); },
+            installDnsProfile: function () { post({ op: 'dnsprofile' }); },
+            sendText: function (phone, body) { post({ op: 'openUrl', url: 'sms:' + phone + '&body=' + encodeURIComponent(body) }); },
+            quit: function () { post({ op: 'quit' }); },
             load: function () { return this._state; },
             save: function (j) { this._state = j; post({ op: 'save', json: j }); },
             platform: function () { return 'mac'; },
@@ -662,6 +909,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             lastFront = bid
             Log.write("Front app: \(bid)")
         }
+        if Browsers.firefoxIDs.contains(bid) {
+            let name = front.localizedName ?? "Firefox"
+            if !Browsers.axTrusted(prompt: false) {
+                firefoxState = "access"
+                diag = "\(name): needs Accessibility access"
+                return
+            }
+            firefoxState = "ok"
+            if let url = Browsers.firefoxURL(pid: front.processIdentifier) {
+                diag = "\(name): watching ✓"
+                handleFirefox(url: url, pid: front.processIdentifier, bid: bid)
+            }
+            return
+        }
         guard let kind = Browsers.known[bid] else { return }
         let name = front.localizedName ?? bid
         Browsers.readURL(bid, kind) { [weak self] url, err in
@@ -684,9 +945,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         let now = nowMs()
         let st = Store.shared.parsed
         if Core.activePause(st, now) != nil { return }
-        guard let url = url, !url.isEmpty,
-              let hit = Core.matchAll(url, Core.watchList(st))
-        else { return }
+        guard let url = url, !url.isEmpty else { return }
+        guard let hit = Core.check(url, st) else {
+            if (Core.setting(st, "safeSearch") as? Bool) != false, let safe = Core.safeSearchUrl(url) {
+                Browsers.setURL(bid, kind, safe)
+            }
+            return
+        }
         if Core.hasPass(st, hit, now) { return }
 
         let key = bid + "|" + url
@@ -695,6 +960,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         lastAt = now
 
         Browsers.blank(bid, kind)
+        showOverlay(target: url, hit: hit)
+    }
+
+    func handleFirefox(url: String, pid: pid_t, bid: String) {
+        let now = nowMs()
+        let st = Store.shared.parsed
+        if Core.activePause(st, now) != nil { return }
+        guard let hit = Core.check(url, st), !Core.hasPass(st, hit, now) else { return }
+        let key = bid + "|" + url
+        if key == lastKey && now - lastAt < 4000 { return }
+        lastKey = key
+        lastAt = now
+        Browsers.closeTab(pid: pid)
         showOverlay(target: url, hit: hit)
     }
 
@@ -710,9 +988,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
                 broadcast(except: message.webView)
             }
         case "openUrl":
-            if let s = body["url"] as? String,
-               let u = URL(string: s.lowercased().hasPrefix("http") ? s : "https://" + s) {
+            if let s = body["url"] as? String {
+                let low = s.lowercased()
+                let full = low.hasPrefix("http") || low.hasPrefix("sms:") || low.hasPrefix("tel:") || low.hasPrefix("mailto:") ? s : "https://" + s
+                if let u = URL(string: full) { NSWorkspace.shared.open(u) }
+            }
+        case "axaccess":
+            _ = Browsers.axTrusted(prompt: true)
+            if let u = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
                 NSWorkspace.shared.open(u)
+            }
+        case "dnsprofile":
+            installDnsProfile()
+        case "quit":
+            if !fromOverlay {
+                Log.write("Quit after the settings-lock wait")
+                NSApp.terminate(nil)
             }
         case "close":
             if fromOverlay { hideOverlay() } else { homeWindow?.orderOut(nil) }

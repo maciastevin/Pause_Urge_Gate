@@ -1,0 +1,4 @@
+sites.txt is built from the StevenBlack/hosts "porn-only" list
+(https://github.com/StevenBlack/hosts, MIT License), which merges several
+community-maintained adult-site lists. Subdomains whose parent domain is
+already listed were removed. Refresh with tools/update-builtin.sh.

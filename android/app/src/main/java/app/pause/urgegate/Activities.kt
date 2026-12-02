@@ -7,6 +7,11 @@ import android.net.Uri
 class MainActivity : WebActivity() {
     override fun startUrl(): String = GATE_URL
 
+    override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        super.onCreate(savedInstanceState)
+        PauseCheckJob.schedule(this)
+    }
+
     override fun onResume() {
         super.onResume()
         // Re-check protection status after coming back from Accessibility settings.

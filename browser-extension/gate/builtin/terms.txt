@@ -1,0 +1,147 @@
+# Pause built-in search terms. Never shown in the app.
+# *root   = matches inside a word (pornhub, p0rnvids)
+# word    = matches as a whole word only
+# two words = matches as a phrase
+# Searches containing recovery words (quit, addiction, therapy, ...) are always let through.
+*porn
+*pr0n
+*hentai
+*xxx
+*nsfw
+*milf
+*gilf
+*bukkake
+*creampie
+*gangbang
+*blowjob
+*handjob
+*footjob
+*rimjob
+*deepthroat
+*cumshot
+*camgirl
+*camwhore
+*camsex
+*sexcam
+*onlyfans
+*fansly
+*chaturbate
+*stripchat
+*bongacams
+*myfreecams
+*livejasmin
+*xhamster
+*xvideos
+*xnxx
+*brazzers
+*bangbros
+*realitykings
+*naughtyamerica
+*rule34
+*futanari
+*ahegao
+*masturbat
+*titfuck
+*shemale
+*upskirt
+*downblouse
+*sexting
+*nudes
+*gonewild
+*realgirls
+*holdthemoan
+*nsfwgif
+pron
+porno
+r34
+jav
+fap
+fapping
+fapper
+jerkoff
+jackoff
+boobs
+boobies
+tits
+titties
+pussy
+pussies
+dildo
+dildos
+squirting
+orgy
+orgies
+threesome
+foursome
+bdsm
+fetish
+fetishes
+lewd
+lewds
+horny
+jizz
+orgasm
+orgasms
+tranny
+ladyboy
+ladyboys
+striptease
+stepsis
+nude pics
+nude photos
+nude videos
+nude video
+nude girls
+nude women
+nude selfies
+naked girls
+naked women
+naked pics
+naked photos
+naked videos
+naked selfies
+sex video
+sex videos
+sex tape
+sex tapes
+sex pics
+sex photos
+sex chat
+sex cam
+sex cams
+sex clips
+sex movies
+sex scenes
+sex stories
+free sex
+erotic video
+erotic videos
+erotic pics
+erotic stories
+erotic massage
+adult video
+adult videos
+adult films
+adult content
+adult sites
+sexy girls
+sexy women
+sexy pics
+sexy videos
+hot girls
+hot milfs
+big boobs
+big tits
+anal sex
+oral sex
+dick pics
+dick pic
+jerk off
+jack off
+rule 34
+leaked nudes
+step sis
+step sister sex
+step mom sex
+strip club videos
+girls stripping
