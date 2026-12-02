@@ -291,7 +291,7 @@
       await beginPause(state.activePause.target, state.activePause.hit);
     } else {
       const sec = params.get("section");
-      if (sec) { homeUi.section = sec; if (sec === "watch") homeUi.showWatch = true; }
+      if (sec) { homeUi.section = sec; homeUi.tab = tabFor(sec); if (sec === "watch") homeUi.showWatch = true; }
       if (sec === "quit") homeUi.quitCard = true;
       if (!sec && !state.flags.welcomed && !state.sessions.length) renderWelcome();
       else if (sec === "support") renderSupport();
@@ -508,7 +508,8 @@
     items.push(
       ["Built-in protection is on", state.settings.builtinProtection !== false, "protection"],
       ["Write one if-then plan", state.plans.length > 0, "plans"],
-      ["Pick someone you can text", !!state.settings.supportPhone, "settings"],
+      ["Pick someone you can text", !!state.settings.supportPhone, "person"],
+      ["Set your high-risk hours", !!state.settings.highRiskOn, "risky"],
     );
     if (Platform.kind !== "web") items.push(["Add the second layer (family DNS)", dnsDone(), "protection"]);
     if (Platform.canNotify) items.push(["Get a nudge if protection turns off", Platform.canNotify(), "notify"]);
@@ -516,7 +517,7 @@
     return `<section class="glass card" id="setup" style="display:flex;flex-direction:column;gap:4px">
       <div class="between"><span class="h2">Set up in a few minutes</span><button class="btn ghost sm" data-act="hidesetup">Hide</button></div>
       <span class="sub" style="padding-bottom:4px">Do this while you're calm. It's for the version of you who won't be.</span>
-      ${items.map(([t, ok, go]) => `<div class="check-row ${ok ? "done" : ""}"><span class="dot">${ok ? "✓" : ""}</span><span class="t grow">${esc(t)}</span>${ok || go === "none" ? "" : `<button class="btn soft sm" data-act="${go === "notify" ? "asknotify" : go === "protection" || go === "plans" || go === "settings" ? "goto" : go}" data-k="${go}">${go === "notify" ? "Allow" : "Go"}</button>`}</div>`).join("")}
+      ${items.map(([t, ok, go]) => `<div class="check-row ${ok ? "done" : ""}"><span class="dot">${ok ? "✓" : ""}</span><span class="t grow">${esc(t)}</span>${ok || go === "none" ? "" : `<button class="btn soft sm" data-act="${go === "notify" ? "asknotify" : ["protection", "plans", "person", "risky"].indexOf(go) >= 0 ? "goto" : go}" data-k="${go}">${go === "notify" ? "Allow" : "Go"}</button>`}</div>`).join("")}
     </section>`;
   }
 
@@ -690,9 +691,14 @@
       </div>`;
       return;
     }
-    $app.innerHTML = `<div class="screen">
-      <header class="brand">${mark()}<div class="col"><span class="brand-name">Pause</span><span class="sub" style="font-size:14px">Ride out the urge. It always passes.</span></div></header>
-      ${protectionCard()}
+    const tab = homeUi.tab || "home";
+    const tabs = [["home", "🏠", "Home"], ["protect", "🛡️", "Protection"], ["plans", "🧭", "Plans"], ["settings", "⚙️", "Settings"]];
+    const head = tab === "home"
+      ? `<header class="brand">${mark()}<div class="col"><span class="brand-name">Pause</span><span class="sub" style="font-size:14px">Ride out the urge. It always passes.</span></div></header>`
+      : tab === "settings" ? "" : `<h1 class="h1 tab-title">${tabs.find((t) => t[0] === tab)[2]}</h1>`;
+    let body = "";
+    if (tab === "home") {
+      body = `${protectionCard()}
       ${gettingStartedCard()}
       <section class="glass card" style="display:flex;flex-direction:column;gap:14px;padding:18px">
         <div class="row" style="align-items:baseline"><span class="big-num">${n.ridden}</span><span style="font-size:15px;font-weight:600">urges ridden out</span></div>
@@ -706,14 +712,42 @@
       </section>
       ${hardMomentCard()}
       ${quitCard()}
-      ${pendingCard()}
-      ${builtinCard()}
-      ${watchCard()}
-      ${plansCard()}
       ${recentCard()}
-      ${settingsCard()}
-      ${exitBlock()}
-    </div>`;
+      ${exitBlock()}`;
+    } else if (tab === "protect") {
+      body = `${builtinCard()}${watchCard()}`;
+    } else if (tab === "plans") {
+      body = `${plansCard()}`;
+    } else {
+      body = `${settingsCard()}`;
+    }
+    $app.innerHTML = `<div class="screen has-tabs">
+      ${head}
+      ${pendingCard()}
+      ${body}
+    </div>
+    <nav class="tabbar glass" aria-label="Pause sections">
+      ${tabs.map(([k, ic, t]) => `<button class="tab ${tab === k ? "on" : ""}" data-act="tab" data-k="${k}" ${tab === k ? 'aria-current="page"' : ""}><span aria-hidden="true">${ic}</span>${t}</button>`).join("")}
+    </nav>`;
+  }
+
+  // Which phone tab holds a given card.
+  function tabFor(k) {
+    if (k === "protection" || k === "watch") return "protect";
+    if (k === "plans") return "plans";
+    if (k === "settings" || k === "person" || k === "risky") return "settings";
+    return "home";
+  }
+
+  /** Go to a card by id: switches phone tab if needed, then scrolls to it. */
+  function showSection(k, focusId) {
+    homeUi.section = k;
+    if (k === "watch") homeUi.showWatch = true;
+    homeUi.tab = tabFor(k);
+    renderHome();
+    const t = document.getElementById(focusId || (k === "settings" ? "settings" : k));
+    if (t) t.scrollIntoView({ behavior: "smooth", block: "start" });
+    else window.scrollTo(0, 0);
   }
 
   async function setSetting(key, value) {
@@ -1543,11 +1577,11 @@
         renderHome();
         return;
       }
-      case "slipgoto": {
-        const k = b.getAttribute("data-k");
+      case "slipgoto": return showSection(b.getAttribute("data-k"));
+      case "tab": {
+        homeUi.tab = b.getAttribute("data-k");
         renderHome();
-        const t = document.getElementById(k);
-        if (t) t.scrollIntoView({ behavior: "smooth", block: "start" });
+        window.scrollTo(0, 0);
         return;
       }
       case "textsomeone": return textSomeone(b);
@@ -1564,13 +1598,7 @@
         return renderHome();
       }
       case "hidesetup": state.flags.setupHidden = true; await persist(); return renderHome();
-      case "goto": {
-        const k = b.getAttribute("data-k");
-        homeUi.section = k;
-        const t = document.getElementById(k === "settings" ? "person" : k);
-        if (t) t.scrollIntoView({ behavior: "smooth", block: "start" });
-        return;
-      }
+      case "goto": return showSection(b.getAttribute("data-k"));
       case "asknotify": return Platform.askNotify && Platform.askNotify();
       case "axaccess": return Platform.openAccessibility && Platform.openAccessibility();
       case "extpage": return Platform.openExtensions && Platform.openExtensions();
