@@ -1,4 +1,15 @@
-# Shipping Pause 2.3 (launch target Mon 12/28/2026)
+# Shipping Pause 2.3
+
+## Schedule (two waves)
+
+| When | What |
+| --- | --- |
+| By Mon 12/7 | Test 2.3 on phone + Mac, merge `ship-ready`. Open Google Play, Apple, Chrome Web Store and Lemon Squeezy accounts. Request a D-U-N-S number for SunBranch LLC. Line up 15–20 testers. |
+| 12/8–12/10 | Start the Google Play closed test (14 days, 12+ testers). Submit to the Chrome Web Store. Set up the Lemon Squeezy product. |
+| **Mon 12/28 — soft launch** | Mac app + browser extension sold through Lemon Squeezy; Android APK as a direct download; beta testers become first users. |
+| ~12/22–12/24 | Apply for Play production access once 14 days are complete (decision ~2 days, review up to ~7). |
+| **Jan 12–19 — public launch** | Google Play + Chrome Web Store live (holiday reviews can run slow). |
+| Feb–Mar | iPhone / iPad (Safari extension + StoreKit). |
 
 Price: **$5 once** ($4.99 store tier) with a **21-day free trial** built into the app.
 After the trial, protection, built-in lists, Breathe, Emergency exit, Get support, Text someone,
@@ -18,8 +29,9 @@ unlock with the purchase. One purchase per store:
       Site: https://maciastevin.github.io/Pause_Urge_Gate/ (privacy policy at `/privacy.html`,
       support at `/support.html`). The Android disclosure screen links to the privacy page.
 - [ ] **Google Play developer account** ($25 once). New personal accounts must run a closed test
-      with at least 12 testers for 14 days before production. That alone pushes Play past 12/28
-      unless it already started; ship the direct APK in the meantime.
+      with at least 12 testers opted in for 14 days in a row before production (organization
+      accounts skip this but need a D-U-N-S number, which can take up to 30 days).
+      Step-by-step: section 2a below.
 - [ ] **Play upload key.** Make one on your Mac:
       `keytool -genkeypair -v -keystore pause-upload.jks -keyalg RSA -keysize 2048 -validity 10000 -alias pause`
       then add repo secrets `PAUSE_UPLOAD_KEYSTORE_B64` (`base64 -i pause-upload.jks`),
@@ -60,6 +72,24 @@ unlock with the purchase. One purchase per store:
 - **Category:** Health & Fitness · **Content rating:** answer the questionnaire honestly (the app
   contains no sexual content; it references adult content only to block it).
 - **Privacy policy URL:** https://maciastevin.github.io/Pause_Urge_Gate/privacy.html
+
+### 2a. Closed test (new personal accounts)
+
+1. Play Console › **Create app** (name "Pause: Ride Out Urges", app, paid/free = **Free** — the $5 is an in-app product).
+2. Finish the setup tasks on the app dashboard: privacy policy URL, app access, ads (none),
+   content rating, target audience (18+), data safety, Accessibility declaration, store listing.
+   Releases can't be reviewed until these are done.
+3. **Test and release › Testing › Closed testing › Create track** (or use the default "Closed testing - Alpha").
+4. **Testers** tab: create an email list and add 15–20 Gmail addresses (the Google accounts they use
+   on their phones). Save, then copy the **opt-in link**.
+5. **Create release**: upload `Pause-play.aab` (Actions run › Artifacts › play-bundle, after the upload-key
+   secrets are added), accept Play App Signing, add release notes, **Review** › **Start rollout to Closed testing**.
+   Google reviews the first test release (often hours to a few days).
+6. Send testers the opt-in link: they tap **Become a tester**, then install Pause from the Play link on that page.
+   They must stay opted in for 14 days straight, so ask them to keep it installed and open it a few times.
+7. Optional: **Setup › License testing** — add your own Gmail so you can test the $4.99 unlock without being charged.
+8. Day 14+: **Dashboard › Apply for production** and answer the questions about the test (what testers found,
+   what you changed). Keep notes of feedback as it comes in — Google asks about it.
 
 ### Accessibility API declaration (Play Console › App content › Accessibility API)
 - Pause is **not** an accessibility tool (`isAccessibilityTool="false"` is set).
