@@ -15,14 +15,14 @@ val copyGate by tasks.registering(Copy::class) {
 
 android {
     namespace = "app.pause.urgegate"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "app.pause.urgegate"
         minSdk = 26
-        targetSdk = 34
-        versionCode = 10
-        versionName = "2.2.1"
+        targetSdk = 36
+        versionCode = 11
+        versionName = "2.3.0"
     }
 
     signingConfigs {
@@ -60,4 +60,5 @@ dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.activity:activity-ktx:1.9.2")
     implementation("androidx.webkit:webkit:1.11.0")
+    implementation("com.android.billingclient:billing:8.3.0")
 }

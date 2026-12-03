@@ -380,3 +380,9 @@ input[type="range"].slider::-moz-range-thumb { width: 16px; height: 16px; border
 }
 .tabbar .tab span { font-size: 20px; line-height: 1; }
 .tabbar .tab.on { background: var(--tile-strong); color: var(--link); }
+
+/* ---------- trial / unlock ---------- */
+.way.is-locked { opacity: 0.78; }
+.way.is-locked .em { filter: grayscale(0.2); }
+button.chip-note { font: inherit; font-size: 14px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

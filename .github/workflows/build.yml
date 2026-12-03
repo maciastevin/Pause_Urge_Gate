@@ -2,7 +2,7 @@ name: Build Pause
 
 on:
   push:
-    branches: [main, "audit-*"]
+    branches: [main, "audit-*", "ship-*"]
     paths:
       - "android/**"
       - "browser-extension/**"
