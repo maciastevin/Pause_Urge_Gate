@@ -1,6 +1,8 @@
 # Pause — status and next steps
 
-_Last updated: 2026-12-02 — **Pause 2.2.1** (build 20): four-lens audit fixes, phone tabs, high-risk hours in setup. 2.2 closed the bypass gaps from the recovery audit._
+_Last updated: 2026-12-03 — **Pause 2.3.0** on branch `ship-ready`: $5 unlock with a 21-day trial, Android API 36, Play disclosure + upload-key signing, privacy/support site. **Launch steps: see SHIPPING.md.**_
+
+Ship-readiness audit (2.3): https://claude.ai/artifact/E1zUqX1NseQ2YtmfYp8vaA
 
 Four-lens audit (what 2.2.1 fixed, what's still open): https://claude.ai/artifact/HTQ3Xu9phwTavuz7RHaYDt
 
