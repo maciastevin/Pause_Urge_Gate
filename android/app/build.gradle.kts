@@ -34,12 +34,24 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        // Real upload key for Google Play. CI writes it from repository secrets
+        // (PAUSE_UPLOAD_KEYSTORE_B64, PAUSE_UPLOAD_STORE_PASSWORD, PAUSE_UPLOAD_KEY_ALIAS,
+        // PAUSE_UPLOAD_KEY_PASSWORD). Without them, release builds fall back to the debug key.
+        val uploadStore = System.getenv("PAUSE_UPLOAD_KEYSTORE")
+        if (!uploadStore.isNullOrBlank() && file(uploadStore).exists()) {
+            create("upload") {
+                storeFile = file(uploadStore)
+                storePassword = System.getenv("PAUSE_UPLOAD_STORE_PASSWORD")
+                keyAlias = System.getenv("PAUSE_UPLOAD_KEY_ALIAS")
+                keyPassword = System.getenv("PAUSE_UPLOAD_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("upload") ?: signingConfigs.getByName("debug")
         }
     }
 
@@ -61,4 +73,6 @@ dependencies {
     implementation("androidx.activity:activity-ktx:1.9.2")
     implementation("androidx.webkit:webkit:1.11.0")
     implementation("com.android.billingclient:billing:8.3.0")
+    // Billing pulls in an old Fragment; ActivityResult APIs need 1.3+.
+    implementation("androidx.fragment:fragment-ktx:1.8.5")
 }

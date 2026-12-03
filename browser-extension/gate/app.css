@@ -1,3 +1,10 @@
+/* Sora is bundled (SIL OFL, fonts/OFL.txt) so Pause never calls out to a font server. */
+@font-face { font-family: "Sora"; font-style: normal; font-weight: 400; font-display: swap; src: url("fonts/sora-400.woff2") format("woff2"); }
+@font-face { font-family: "Sora"; font-style: normal; font-weight: 500; font-display: swap; src: url("fonts/sora-500.woff2") format("woff2"); }
+@font-face { font-family: "Sora"; font-style: normal; font-weight: 600; font-display: swap; src: url("fonts/sora-600.woff2") format("woff2"); }
+@font-face { font-family: "Sora"; font-style: normal; font-weight: 700; font-display: swap; src: url("fonts/sora-700.woff2") format("woff2"); }
+@font-face { font-family: "Sora"; font-style: normal; font-weight: 800; font-display: swap; src: url("fonts/sora-800.woff2") format("woff2"); }
+
 /* Pause — shared UI styles.
  * Brand: "Pause — Brand & App Design" canvas. Palette "Dusk", type Sora,
  * soft frosted glass over a lavender-peach-mint wash. */

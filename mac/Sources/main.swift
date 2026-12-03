@@ -489,7 +489,7 @@ final class GateSchemeHandler: NSObject, WKURLSchemeHandler {
             task.didFailWithError(NSError(domain: NSURLErrorDomain, code: NSURLErrorFileDoesNotExist))
             return
         }
-        let types = ["html": "text/html", "js": "text/javascript", "css": "text/css", "svg": "image/svg+xml", "png": "image/png", "json": "application/json"]
+        let types = ["html": "text/html", "js": "text/javascript", "css": "text/css", "svg": "image/svg+xml", "png": "image/png", "json": "application/json", "woff2": "font/woff2", "txt": "text/plain"]
         let mime = types[file.pathExtension.lowercased()] ?? "application/octet-stream"
         let headers = ["Content-Type": mime + "; charset=utf-8", "Content-Length": String(data.count), "Cache-Control": "no-cache"]
         if let resp = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: headers) {
@@ -946,7 +946,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         }
         homeWindow?.orderOut(nil)
         bringOverlayFront()
-        Log.write("Pause shown for \(hit.isEmpty ? "?" : hit)")
+        Log.write("Pause shown (\(hit.hasPrefix("builtin:") ? "built-in" : hit == "Practice run" ? "practice" : "watch list"))")  // never log what was visited
     }
 
     func bringOverlayFront() {

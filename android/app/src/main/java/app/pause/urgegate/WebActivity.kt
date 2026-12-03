@@ -421,6 +421,11 @@ abstract class WebActivity : ComponentActivity() {
         }
 
         @JavascriptInterface
+        fun restoreQuiet() {
+            runOnUiThread { billing.restore(quiet = true) }
+        }
+
+        @JavascriptInterface
         fun restorePurchases() {
             runOnUiThread { billing.restore(quiet = false) }
         }

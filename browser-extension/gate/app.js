@@ -43,6 +43,7 @@
         // Android: Google Play billing. Mac: Lemon Squeezy license key checked natively.
         purchase: N.purchase ? () => N.purchase() : null,
         restorePurchases: N.restorePurchases ? () => N.restorePurchases() : null,
+        restoreQuiet: N.restoreQuiet ? () => N.restoreQuiet() : null,
         activateLicense: N.activateLicense ? (key) => new Promise((resolve) => { window.__pauseLicense = resolve; N.activateLicense(key); }) : null,
       };
     }
@@ -306,6 +307,8 @@
     state = C.normalize(loaded);
     applyTheme();
     if (Platform.incognito) { try { env.incognito = await Platform.incognito(); } catch (e) { /* ignore */ } }
+    // A reinstall or new phone: quietly pick up an earlier Google Play purchase.
+    if (Platform.restoreQuiet && !state.license.unlocked) { try { Platform.restoreQuiet(); } catch (e) { /* not from Play */ } }
     if (!loaded) await persist();
     if (params.get("mode") === "pause") {
       await beginPause(params.get("target") || "", params.get("hit") || "");
@@ -1185,6 +1188,29 @@
     </div>`;
   }
 
+  function renderDisclosure() {
+    view = "disclosure";
+    entered("disclosure");
+    $app.innerHTML = `<div class="screen" style="gap:16px">
+      <div class="topbar"><button class="glass icon-btn" aria-label="Back to Pause home" data-act="home">${ICON.back}</button><span class="spacer"></span></div>
+      <h1 class="h1">How Pause uses Accessibility</h1>
+      <section class="glass card" style="display:flex;flex-direction:column;gap:12px">
+        <p class="sub" style="margin:0;font-size:15px;line-height:1.55">To step in when an urge pulls you toward adult content, Pause uses Android's Accessibility service. With your permission it:</p>
+        <ul class="steps" style="padding-left:18px">
+          <li><b>Reads the web address</b> in your browser's address bar, and the text you type into <b>search boxes</b>, to check it against your watch list and Pause's built-in list.</li>
+          <li><b>Notices which app is open</b>, so it can pause apps you chose to watch.</li>
+          <li><b>Shows a full-screen pause</b> over other apps while a pause is running.</li>
+        </ul>
+        <p class="sub" style="margin:0;font-size:15px;line-height:1.55"><b>Everything stays on your phone.</b> Pause doesn't collect, store or send what you browse or type. Nothing is shared with anyone. It ignores messages, passwords and everything else on screen.</p>
+        <p class="small" style="margin:0">You can switch this off any time in Settings › Accessibility › Pause. Details are in the <a href="#" data-act="link" data-url="https://maciastevin.github.io/Pause_Urge_Gate/privacy.html">privacy policy</a>.</p>
+      </section>
+      <div class="end-actions">
+        <button class="btn primary lg block" data-act="a11yagree">I agree, open Accessibility settings</button>
+        <button class="btn ghost lg block" data-act="home">Not now</button>
+      </div>
+    </div>`;
+  }
+
   function renderWelcome() {
     view = "welcome";
     entered("welcome");
@@ -1646,7 +1672,15 @@
         if (isApp(hit) && Platform.openApp) return Platform.openApp(hit.slice(4));
         return Platform.continueTo(b.getAttribute("data-target"));
       }
-      case "protect": return Platform.openProtection();
+      case "protect":
+        // Google Play requires a clear disclosure and an explicit yes before the Accessibility step.
+        if (Platform.kind === "android" && !state.flags.a11yConsent) return renderDisclosure();
+        return Platform.openProtection();
+      case "a11yagree":
+        state.flags.a11yConsent = Date.now();
+        await persist();
+        renderHome();
+        return Platform.openProtection();
       case "rate": {
         const which = b.getAttribute("data-w");
         C.rateUrge(state, which, Number(b.getAttribute("data-v")));

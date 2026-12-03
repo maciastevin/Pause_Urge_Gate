@@ -28,15 +28,35 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon assembleRelease
+      # The Play Store bundle is signed with the real upload key when the secrets exist.
+      # (The APK stays on the fixed debug key so direct installs keep updating in place.)
+      - name: Build Play bundle
+        working-directory: android
+        env:
+          KEY_B64: ${{ secrets.PAUSE_UPLOAD_KEYSTORE_B64 }}
+          PAUSE_UPLOAD_STORE_PASSWORD: ${{ secrets.PAUSE_UPLOAD_STORE_PASSWORD }}
+          PAUSE_UPLOAD_KEY_ALIAS: ${{ secrets.PAUSE_UPLOAD_KEY_ALIAS }}
+          PAUSE_UPLOAD_KEY_PASSWORD: ${{ secrets.PAUSE_UPLOAD_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEY_B64" ]; then
+            echo "$KEY_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+            export PAUSE_UPLOAD_KEYSTORE="$RUNNER_TEMP/upload.jks"
+          fi
+          ./gradlew --no-daemon bundleRelease
       - name: Collect
         run: |
-          mkdir -p dist
+          mkdir -p dist play
           cp android/app/build/outputs/apk/release/app-release.apk dist/Pause.apk
+          cp android/app/build/outputs/bundle/release/app-release.aab play/Pause-play.aab
           (cd browser-extension && zip -r ../dist/Pause-browser-extension.zip . -x ".*")
       - uses: actions/upload-artifact@v4
         with:
           name: android
           path: dist/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: play-bundle
+          path: play/*
 
   mac:
     runs-on: macos-latest
