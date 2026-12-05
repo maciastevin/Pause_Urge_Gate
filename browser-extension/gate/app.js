@@ -40,6 +40,7 @@
         firefoxStatus: N.firefoxStatus ? () => String(N.firefoxStatus()) : null,
         openAccessibility: N.openAccessibility ? () => N.openAccessibility() : null,
         quit: N.quit ? () => N.quit() : null,
+        version: N.version ? () => String(N.version()) : null,
         // Android: Google Play billing. Mac: Lemon Squeezy license key checked natively.
         purchase: N.purchase ? () => N.purchase() : null,
         restorePurchases: N.restorePurchases ? () => N.restorePurchases() : null,
@@ -65,6 +66,7 @@
         incognito: () => ch.storage.local.get("env").then((r) => (r.env ? r.env.incognitoAllowed : null)),
         openExtensions: () => ch.tabs.create({ url: "chrome://extensions/?id=" + ch.runtime.id }),
         activateLicense: (key) => lemonActivate(key, "Browser extension"),
+        version: () => ch.runtime.getManifest().version + " (browser extension)",
       };
     }
     return {
@@ -113,6 +115,8 @@
   const BUY_URL = ""; // Lemon Squeezy checkout link for the Mac app + extension license, e.g. https://pause.lemonsqueezy.com/buy/xxxx
   const LS_PRODUCT_ID = 0; // Lemon Squeezy product id; keys from other products are refused when set
   const PLAY_URL = "https://play.google.com/store/apps/details?id=app.pause.urgegate";
+  const SITE_URL = "https://maciastevin.github.io/Pause_Urge_Gate/";
+  const PUBLISHER = "Sun Branch Studios";
 
   async function lemonActivate(key, instanceName) {
     try {
@@ -612,6 +616,28 @@
     return `<p class="caption">Pause is ${C.PRICE} once on Android, iPhone, iPad, Mac and Chrome.</p>`;
   }
 
+  function aboutCard() {
+    let ver = "preview";
+    try { if (Platform.version) ver = Platform.version(); } catch (e) { /* older native app */ }
+    return `<section class="glass card" id="about" style="display:flex;flex-direction:column;gap:12px">
+      <span class="h2" style="font-size:18px">About</span>
+      <div class="row" style="gap:12px;align-items:center">${mark()}
+        <div class="col"><span style="font-weight:700;font-size:16px">Pause</span><span class="sub">Version ${esc(ver)}</span></div></div>
+      <span class="sub">Made by ${PUBLISHER}. Pause is a tool for riding out urges, not treatment.</span>
+      <div class="row" style="flex-wrap:wrap;gap:8px">
+        <button class="btn soft sm" data-act="link" data-url="${SITE_URL}">Website</button>
+        <button class="btn soft sm" data-act="link" data-url="${SITE_URL}privacy.html">Privacy policy</button>
+        <button class="btn soft sm" data-act="link" data-url="${SITE_URL}support.html">Help & support</button>
+        <button class="btn ghost sm" data-act="notices" aria-expanded="${homeUi.notices ? "true" : "false"}">Open-source notices</button>
+      </div>
+      ${homeUi.notices ? `<div class="small" style="line-height:1.55">
+        <b>Built-in site list</b> from StevenBlack/hosts (porn-only), MIT License, © Steven Black and contributors.<br>
+        <b>Sora</b> typeface, © 2019 The Sora Project Authors, SIL Open Font License 1.1.<br>
+        Android app uses AndroidX and Google Play Billing (Apache License 2.0).</div>` : ""}
+      <span class="small">© 2026 ${PUBLISHER}</span>
+    </section>`;
+  }
+
   function renderUnlock() {
     view = "unlock";
     clearInterval(tick);
@@ -790,7 +816,7 @@
           ${pendingCard()}
           ${hardMomentCard()}
           <div class="desk-cols">
-            ${settingsCard()}
+            <div style="display:flex;flex-direction:column;gap:16px">${settingsCard()}${aboutCard()}</div>
             <div style="display:flex;flex-direction:column;gap:16px">${builtinCard()}${watchCard()}${locked("plans") ? lockedCard("plans") : plansCard()}${recentCard()}</div>
           </div>
           ${exitBlock()}
@@ -827,7 +853,7 @@
     } else if (tab === "plans") {
       body = locked("plans") ? lockedCard("plans") : `${plansCard()}`;
     } else {
-      body = `${settingsCard()}`;
+      body = `${settingsCard()}${aboutCard()}`;
     }
     $app.innerHTML = `<div class="screen has-tabs">
       ${head}
@@ -1705,6 +1731,13 @@
       }
       case "support": return renderSupport();
       case "unlock": return renderUnlock();
+      case "notices": {
+        homeUi.notices = !homeUi.notices;
+        renderHome();
+        const t = document.getElementById("about");
+        if (t) t.scrollIntoView({ block: "start" });
+        return;
+      }
       case "buyplay": return Platform.purchase ? Platform.purchase() : Platform.emergency(PLAY_URL);
       case "restore": return Platform.restorePurchases && Platform.restorePurchases();
       case "welcomed": {

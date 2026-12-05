@@ -823,6 +823,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
     func bridgeScript() -> String {
         let protect = Browsers.denied.isEmpty ? "true" : "false"
+        let info = Bundle.main.infoDictionary ?? [:]
+        let appVersion = (info["CFBundleShortVersionString"] as? String ?? "?") + " (build " + (info["CFBundleVersion"] as? String ?? "?") + ")"
         return """
         (function () {
           var post = function (m) { try { window.webkit.messageHandlers.pause.postMessage(m); } catch (e) {} };
@@ -830,6 +832,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             _state: \(jsString(Store.shared.json)),
             _protect: \(protect),
             _firefox: '\(firefoxState)',
+            _version: \(jsString(appVersion)),
+            version: function () { return this._version; },
             firefoxStatus: function () { return this._firefox; },
             openAccessibility: function () { post({ op: 'axaccess' }); },
             installDnsProfile: function () { post({ op: 'dnsprofile' }); },

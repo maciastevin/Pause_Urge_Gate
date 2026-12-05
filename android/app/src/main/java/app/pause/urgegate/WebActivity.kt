@@ -430,6 +430,16 @@ abstract class WebActivity : ComponentActivity() {
             runOnUiThread { billing.restore(quiet = false) }
         }
 
+        /** "2.3.1 (build 12)" for the About section. */
+        @JavascriptInterface
+        fun version(): String = try {
+            val pi = packageManager.getPackageInfo(packageName, 0)
+            val code = if (android.os.Build.VERSION.SDK_INT >= 28) pi.longVersionCode else @Suppress("DEPRECATION") pi.versionCode.toLong()
+            "${pi.versionName} (build $code)"
+        } catch (e: Exception) {
+            "?"
+        }
+
         @JavascriptInterface
         fun canNotify(): Boolean = PauseCheckJob.canNotify(this@WebActivity)
 

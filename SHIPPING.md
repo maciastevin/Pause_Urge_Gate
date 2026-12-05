@@ -4,7 +4,7 @@
 
 | When | What |
 | --- | --- |
-| By Mon 12/7 | Test 2.3 on phone + Mac, merge `ship-ready`. Open Google Play, Apple, Chrome Web Store and Lemon Squeezy accounts. Request a D-U-N-S number for SunBranch LLC. Line up 15–20 testers. |
+| By Mon 12/7 | Test 2.3 on phone + Mac, merge `ship-ready`. Open Google Play, Apple, Chrome Web Store and Lemon Squeezy accounts. Request a D-U-N-S number for the business behind Sun Branch Studios. Line up 15–20 testers. |
 | 12/8–12/10 | Start the Google Play closed test (14 days, 12+ testers). Submit to the Chrome Web Store. Set up the Lemon Squeezy product. |
 | **Mon 12/28 — soft launch** | Mac app + browser extension sold through Lemon Squeezy; Android APK as a direct download; beta testers become first users. |
 | ~12/22–12/24 | Apply for Play production access once 14 days are complete (decision ~2 days, review up to ~7). |
@@ -43,7 +43,11 @@ unlock with the purchase. One purchase per store:
       at the top of `browser-extension/gate/app.js`.
 - [ ] **Apple Developer Program** ($99/yr) — needed for notarizing the Mac app and for the App Store.
 - [ ] **Chrome Web Store developer account** ($5 once).
-- [ ] **Business details:** SunBranch LLC as the seller on each store (tax and bank forms).
+- [ ] **Publisher name: Sun Branch Studios.** Use it as the developer / seller name on Google Play,
+      the App Store, the Chrome Web Store and Lemon Squeezy. On Play and Apple an *organization* account
+      shows the registered legal name, so if Sun Branch Studios isn't the legal name of the business,
+      register it as a DBA (trade name) first or the stores will show the legal name instead.
+      Tax and bank forms go under the legal business.
 
 ## 2. Google Play listing
 
