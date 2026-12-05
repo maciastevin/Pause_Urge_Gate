@@ -40,6 +40,11 @@
         firefoxStatus: N.firefoxStatus ? () => String(N.firefoxStatus()) : null,
         openAccessibility: N.openAccessibility ? () => N.openAccessibility() : null,
         quit: N.quit ? () => N.quit() : null,
+        // Android: Google Play billing. Mac: Lemon Squeezy license key checked natively.
+        purchase: N.purchase ? () => N.purchase() : null,
+        restorePurchases: N.restorePurchases ? () => N.restorePurchases() : null,
+        restoreQuiet: N.restoreQuiet ? () => N.restoreQuiet() : null,
+        activateLicense: N.activateLicense ? (key) => new Promise((resolve) => { window.__pauseLicense = resolve; N.activateLicense(key); }) : null,
       };
     }
     const ch = typeof chrome !== "undefined" ? chrome : null;
@@ -59,6 +64,7 @@
         onChange: (fn) => ch.storage.onChanged.addListener((c, area) => { if (area === "local" && c.state) fn(); }),
         incognito: () => ch.storage.local.get("env").then((r) => (r.env ? r.env.incognitoAllowed : null)),
         openExtensions: () => ch.tabs.create({ url: "chrome://extensions/?id=" + ch.runtime.id }),
+        activateLicense: (key) => lemonActivate(key, "Browser extension"),
       };
     }
     return {
@@ -102,6 +108,24 @@
     cats: { label: "Funny cats", emoji: "🐱", blurb: "Emergency joy" },
   };
   const PATH_KEYS = ["breathe", "affirmation", "challenge", "cats"];
+
+  /* ----- store settings: fill these in when the Lemon Squeezy product exists (see SHIPPING.md) ----- */
+  const BUY_URL = ""; // Lemon Squeezy checkout link for the Mac app + extension license, e.g. https://pause.lemonsqueezy.com/buy/xxxx
+  const LS_PRODUCT_ID = 0; // Lemon Squeezy product id; keys from other products are refused when set
+  const PLAY_URL = "https://play.google.com/store/apps/details?id=app.pause.urgegate";
+
+  async function lemonActivate(key, instanceName) {
+    try {
+      const body = new URLSearchParams({ license_key: key.trim(), instance_name: instanceName });
+      const r = await fetch("https://api.lemonsqueezy.com/v1/licenses/activate", { method: "POST", headers: { Accept: "application/json" }, body: body });
+      const j = await r.json();
+      if (!j.activated) return { ok: false, error: j.error || "That key didn't work." };
+      if (LS_PRODUCT_ID && j.meta && Number(j.meta.product_id) !== LS_PRODUCT_ID) return { ok: false, error: "That key is for a different product." };
+      return { ok: true, instance: j.instance ? j.instance.id : "" };
+    } catch (e) {
+      return { ok: false, error: "Couldn't reach the license server. Check your connection and try again." };
+    }
+  }
   const FEELINGS = ["Lonely", "Stressed", "Bored", "Tired", "Wired", "Sad", "Angry", "Anxious", "Rejected", "Celebrating"];
   const DNS_HOST = "family.cloudflare-dns.com";
   const PLAN_WHEN = ["I'm in bed with my phone", "I'm home alone", "I'm bored or putting off work", "I'm stressed after a hard day", "I can't sleep", "I'm scrolling social media"];
@@ -283,6 +307,8 @@
     state = C.normalize(loaded);
     applyTheme();
     if (Platform.incognito) { try { env.incognito = await Platform.incognito(); } catch (e) { /* ignore */ } }
+    // A reinstall or new phone: quietly pick up an earlier Google Play purchase.
+    if (Platform.restoreQuiet && !state.license.unlocked) { try { Platform.restoreQuiet(); } catch (e) { /* not from Play */ } }
     if (!loaded) await persist();
     if (params.get("mode") === "pause") {
       await beginPause(params.get("target") || "", params.get("hit") || "");
@@ -293,7 +319,8 @@
       const sec = params.get("section");
       if (sec) { homeUi.section = sec; homeUi.tab = tabFor(sec); if (sec === "watch") homeUi.showWatch = true; }
       if (sec === "quit") homeUi.quitCard = true;
-      if (!sec && !state.flags.welcomed && !state.sessions.length) renderWelcome();
+      if (sec === "unlock") renderUnlock();
+      else if (!sec && !state.flags.welcomed && !state.sessions.length) renderWelcome();
       else if (sec === "support") renderSupport();
       else if (sec === "slip") renderSlip();
       else renderHome();
@@ -507,7 +534,7 @@
     if (Platform.kind !== "web") items.push(["Turn on protection", prot.on, prot.action || "none"]);
     items.push(
       ["Built-in protection is on", state.settings.builtinProtection !== false, "protection"],
-      ["Write one if-then plan", state.plans.length > 0, "plans"],
+      ["Write one if-then plan", state.plans.length > 0 || locked("plans"), "plans"],
       ["Pick someone you can text", !!state.settings.supportPhone, "person"],
       ["Set your high-risk hours", !!state.settings.highRiskOn, "risky"],
     );
@@ -529,6 +556,84 @@
       <span class="sub">Quitting stops Pause from watching. Like any change that loosens protection, it waits ${fmtMins(state.settings.lockDelayMinutes)}${C.lockoutUntil(state) > Date.now() ? ", and longer right after a pause" : ""}, so the choice gets made calmly.</span>
       <div class="row">${pending ? `<span class="chip-note warm">Quit is waiting below.</span>` : `<button class="btn primary sm" data-act="requestquit">Request quit</button>`}<button class="btn ghost sm" data-act="closequit">Keep Pause running</button></div>
     </section>`;
+  }
+
+  const locked = (f) => C.isLocked(state, f);
+
+  const UNLOCK_WHAT = {
+    stats: "Your stats are still being saved. Unlock Pause to see them again.",
+    plans: "Your if-then plans are saved. Unlock Pause to see and use them again.",
+    paths: "Affirmation, Challenge and Funny cats come back when you unlock Pause.",
+  };
+
+  function lockedCard(feature) {
+    return `<section class="glass card" style="display:flex;flex-direction:column;gap:10px">
+      <span class="h2">🔓 Unlock Pause · ${C.PRICE}, once</span>
+      <span class="sub">${UNLOCK_WHAT[feature] || ""} Protection, Breathe and Emergency exit stay free, always.</span>
+      <button class="btn primary sm" style="align-self:flex-start" data-act="unlock">See what's included</button>
+    </section>`;
+  }
+
+  function trialChip() {
+    const a = C.access(state);
+    // After the trial the locked stats card already says it; the chip is only for the last few days.
+    if (a.paid || a.locked || a.daysLeft > 5) return "";
+    return `<button class="chip-note ${a.locked ? "warm" : ""}" style="text-align:left;cursor:pointer;border:0" data-act="unlock">${a.locked ? `Your free trial has ended. Protection stays on. Unlock the rest for ${C.PRICE} →` : `Free trial: ${plural(a.daysLeft, "day", "days")} left · Unlock for ${C.PRICE} →`}</button>`;
+  }
+
+  function licenseCard() {
+    const a = C.access(state);
+    const L = state.license;
+    const status = a.paid
+      ? `Unlocked${L.source === "play" ? " through Google Play" : L.source === "key" ? " with a license key" : L.source === "appstore" ? " through the App Store" : ""}. Thank you for supporting Pause.`
+      : a.trial ? `Free trial: ${plural(a.daysLeft, "day", "days")} left. Everything is open.` : "Free trial ended. Protection, Breathe and Emergency exit stay on.";
+    return `<div class="setting stack" id="license">
+      <div class="col"><span class="t">Pause license</span><span class="sub">${esc(status)}</span></div>
+      ${a.paid ? "" : `<button class="btn primary sm" style="align-self:flex-start" data-act="unlock">Unlock for ${C.PRICE}</button>`}
+    </div>`;
+  }
+
+  function purchaseBlock() {
+    const k = Platform.kind;
+    if (k === "android") {
+      return `<button class="btn primary lg block" data-act="buyplay">Unlock for ${C.PRICE}</button>
+        <button class="linkish" data-act="restore">Already bought it? Restore purchase</button>
+        <p class="caption">Paid once through Google Play. No subscription.</p>`;
+    }
+    if (k === "extension" || k === "mac") {
+      return `${BUY_URL ? `<button class="btn primary lg block" data-act="link" data-url="${esc(BUY_URL)}">Buy for ${C.PRICE}</button>` : `<span class="chip-note">Checkout opens at launch.</span>`}
+        <form data-form="license" style="display:flex;flex-direction:column;gap:8px;width:100%">
+          <label class="sub" for="lk">Have a license key? One key unlocks the Mac app and the browser extension.</label>
+          <div class="row"><input id="lk" class="field grow" name="key" placeholder="XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX" autocomplete="off" spellcheck="false" />
+          <button class="btn soft sm">Activate</button></div>
+          <span class="small js-lic-msg" role="status" aria-live="polite"></span>
+        </form>`;
+    }
+    return `<p class="caption">Pause is ${C.PRICE} once on Android, iPhone, iPad, Mac and Chrome.</p>`;
+  }
+
+  function renderUnlock() {
+    view = "unlock";
+    clearInterval(tick);
+    stopActivity();
+    Platform.setLocked(false);
+    entered("unlock");
+    const a = C.access(state);
+    $app.innerHTML = `<div class="screen" style="gap:16px">
+      <div class="topbar"><button class="glass icon-btn" aria-label="Back to Pause home" data-act="home">${ICON.back}</button><span class="spacer"></span></div>
+      <div class="col" style="gap:6px">
+        <h1 class="h1">${a.paid ? "Pause is unlocked." : a.locked ? "Your 21 days are up." : "Unlock Pause"}</h1>
+        <p class="lead">${a.paid ? "Thank you. Everything is yours to keep." : `${C.PRICE}, once. No subscription, no account, nothing leaves your device.`}</p>
+      </div>
+      <section class="glass card" style="display:flex;flex-direction:column;gap:10px">
+        <span class="h2" style="font-size:15px">Always free</span>
+        <span class="sub">🛡️ Protection and built-in lists · 🌬️ Breathe · 🚨 Emergency exit · Get support · Text someone · the settings lock</span>
+        <span class="h2" style="font-size:15px;padding-top:6px">Unlocked for ${C.PRICE}</span>
+        <span class="sub">🎙️ Affirmation · 🧠 Challenge · 🐱 Funny cats · 🧭 If-then plans · Your stats and progress</span>
+      </section>
+      ${a.paid ? "" : `<section class="glass card" style="display:flex;flex-direction:column;gap:10px;align-items:center">${purchaseBlock()}</section>`}
+      <p class="caption">Why a 21-day trial? Three weeks gives you time to see whether pausing helps, through good days and hard ones. Lasting change usually takes longer than that, so keep going either way.</p>
+    </div>`;
   }
 
   function lockoutChip() {
@@ -575,6 +680,7 @@
     const fill = ((C.clamp(s.pauseMinutes, 1, 15) - 1) / 14) * 100;
     return `<section class="glass card" id="settings" style="display:flex;flex-direction:column;gap:14px;padding:20px">
       <span class="h2" style="font-size:18px">Settings</span>
+      ${licenseCard()}
       <div class="setting first stack">
         <div class="between"><label class="t" for="pm">Pause length</label><span class="t num" style="color:var(--link);font-weight:700"><span id="pmv">${s.pauseMinutes}</span> min</span></div>
         <input id="pm" class="slider" type="range" min="1" max="15" step="1" value="${s.pauseMinutes}" data-set="pauseMinutes" style="--fill:${fill}%" />
@@ -667,40 +773,42 @@
             <span style="font-size:13px;line-height:1.4">${esc(p.title)}<br><span class="sub">${esc(p.sub)}</span>${p.action ? `<br><button class="btn primary sm mt" data-act="${p.action}">${esc(p.actionLabel)}</button>` : ""}</span>
           </div>
         </nav>
-        <main class="desk-main" id="home">
+        <div class="desk-main" id="home" role="region" aria-label="Pause home">
           <div class="between" style="align-items:flex-end;flex-wrap:wrap">
             <div><h1 style="margin:0;font-size:34px;font-weight:700;letter-spacing:-1.2px">${greeting()}</h1><p style="margin:4px 0 0;font-size:15px" class="sub">Ride out the urge. It always passes.</p></div>
             <button class="btn primary" data-act="practice">Practice a pause</button>
           </div>
           ${gettingStartedCard()}
-          <div class="stat-row">
+          ${trialChip()}
+          ${locked("stats") ? lockedCard("stats") : `<div class="stat-row">
             <div class="glass card"><div class="n">${n.ridden}</div><div class="sub" style="font-size:14px">urges ridden out</div></div>
             <div class="glass card"><div class="n">${n.week}</div><div class="sub" style="font-size:14px">this week</div></div>
             <div class="glass card"><div class="n">${n.stretch}</div><div class="sub" style="font-size:14px">current stretch${n.longestDays ? " · longest " + n.longest : ""}</div></div>
           </div>
-          ${dropNote(n) || fallNote() ? `<div class="row" style="flex-wrap:wrap">${dropNote(n)}${fallNote()}</div>` : ""}
+          ${dropNote(n) || fallNote() ? `<div class="row" style="flex-wrap:wrap">${dropNote(n)}${fallNote()}</div>` : ""}`}
           ${quitCard()}
           ${pendingCard()}
           ${hardMomentCard()}
           <div class="desk-cols">
             ${settingsCard()}
-            <div style="display:flex;flex-direction:column;gap:16px">${builtinCard()}${watchCard()}${plansCard()}${recentCard()}</div>
+            <div style="display:flex;flex-direction:column;gap:16px">${builtinCard()}${watchCard()}${locked("plans") ? lockedCard("plans") : plansCard()}${recentCard()}</div>
           </div>
           ${exitBlock()}
-        </main>
+        </div>
       </div>`;
       return;
     }
     const tab = homeUi.tab || "home";
     const tabs = [["home", "🏠", "Home"], ["protect", "🛡️", "Protection"], ["plans", "🧭", "Plans"], ["settings", "⚙️", "Settings"]];
     const head = tab === "home"
-      ? `<header class="brand">${mark()}<div class="col"><span class="brand-name">Pause</span><span class="sub" style="font-size:14px">Ride out the urge. It always passes.</span></div></header>`
-      : tab === "settings" ? "" : `<h1 class="h1 tab-title">${tabs.find((t) => t[0] === tab)[2]}</h1>`;
+      ? `<h1 class="sr-only">Pause home</h1><header class="brand">${mark()}<div class="col"><span class="brand-name">Pause</span><span class="sub" style="font-size:14px">Ride out the urge. It always passes.</span></div></header>`
+      : tab === "settings" ? `<h1 class="sr-only">Settings</h1>` : `<h1 class="h1 tab-title">${tabs.find((t) => t[0] === tab)[2]}</h1>`;
     let body = "";
     if (tab === "home") {
       body = `${protectionCard()}
       ${gettingStartedCard()}
-      <section class="glass card" style="display:flex;flex-direction:column;gap:14px;padding:18px">
+      ${trialChip()}
+      ${locked("stats") ? `${lockedCard("stats")}<button class="btn primary block" data-act="practice">Practice a pause</button>` : `<section class="glass card" style="display:flex;flex-direction:column;gap:14px;padding:18px">
         <div class="row" style="align-items:baseline"><span class="big-num">${n.ridden}</span><span style="font-size:15px;font-weight:600">urges ridden out</span></div>
         <div class="grid2">
           <div class="tile"><div class="n">${n.week}</div><div class="small">this week</div></div>
@@ -709,7 +817,7 @@
         ${dropNote(n)}
         ${fallNote()}
         <button class="btn primary block" data-act="practice">Practice a pause</button>
-      </section>
+      </section>`}
       ${hardMomentCard()}
       ${quitCard()}
       ${recentCard()}
@@ -717,7 +825,7 @@
     } else if (tab === "protect") {
       body = `${builtinCard()}${watchCard()}`;
     } else if (tab === "plans") {
-      body = `${plansCard()}`;
+      body = locked("plans") ? lockedCard("plans") : `${plansCard()}`;
     } else {
       body = `${settingsCard()}`;
     }
@@ -819,12 +927,16 @@
   }
 
   function wayTiles(wide) {
-    return `<div class="ways">${PATH_KEYS.map((p, i) => `
-      <button class="glass way" data-act="path" data-p="${p}">
-        <span class="em" aria-hidden="true">${PATHS[p].emoji}</span>
-        <span class="t">${PATHS[p].label}</span><span class="s">${PATHS[p].blurb}</span>
-        ${ui.done.has(p) ? `<span class="done">Done ✓</span>` : wide ? `<span class="k">Press ${i + 1}</span>` : ""}
-      </button>`).join("")}</div>`;
+    return `<div class="ways">${PATH_KEYS.map((p, i) => {
+      const lk = locked(p);
+      return `
+      <button class="glass way ${lk ? "is-locked" : ""}" data-act="path" data-p="${p}" ${lk ? `aria-describedby="lock-note"` : ""}>
+        <span class="em" aria-hidden="true">${lk ? "🔒" : PATHS[p].emoji}</span>
+        <span class="t">${PATHS[p].label}</span><span class="s">${lk ? "Unlocks with Pause" : PATHS[p].blurb}</span>
+        ${ui.done.has(p) ? `<span class="done">Done ✓</span>` : wide && !lk ? `<span class="k">Press ${i + 1}</span>` : ""}
+      </button>`;
+    }).join("")}</div>
+    ${PATH_KEYS.some((p) => locked(p)) ? `<p class="caption js-locknote" id="lock-note">Breathe is always free. ${UNLOCK_WHAT.paths}</p>` : ""}`;
   }
 
   function escalationChip(ap) {
@@ -862,7 +974,7 @@
   }
 
   function planBlock(ap) {
-    if (!state.plans.length) return "";
+    if (!state.plans.length || locked("plans")) return "";
     const p = state.plans[Math.abs(Number(ap && ap.id) || 0) % state.plans.length];
     return `<div class="plan" style="width:100%;box-sizing:border-box"><span class="eyebrow" style="display:block;margin-bottom:4px">Your plan</span>${planText(p)}</div>`;
   }
@@ -944,6 +1056,12 @@
   }
 
   function openPath(p) {
+    // Never send someone to a store mid-urge: a locked option just points back to Breathe.
+    if (locked(p)) {
+      const n = document.querySelector(".js-locknote");
+      if (n) { n.textContent = "That one unlocks with Pause. Breathe is right here and always free."; n.classList.add("chip-note"); }
+      return;
+    }
     stopActivity();
     ui.path = p;
     renderActivity();
@@ -1070,6 +1188,29 @@
     </div>`;
   }
 
+  function renderDisclosure() {
+    view = "disclosure";
+    entered("disclosure");
+    $app.innerHTML = `<div class="screen" style="gap:16px">
+      <div class="topbar"><button class="glass icon-btn" aria-label="Back to Pause home" data-act="home">${ICON.back}</button><span class="spacer"></span></div>
+      <h1 class="h1">How Pause uses Accessibility</h1>
+      <section class="glass card" style="display:flex;flex-direction:column;gap:12px">
+        <p class="sub" style="margin:0;font-size:15px;line-height:1.55">To step in when an urge pulls you toward adult content, Pause uses Android's Accessibility service. With your permission it:</p>
+        <ul class="steps" style="padding-left:18px">
+          <li><b>Reads the web address</b> in your browser's address bar, and the text you type into <b>search boxes</b>, to check it against your watch list and Pause's built-in list.</li>
+          <li><b>Notices which app is open</b>, so it can pause apps you chose to watch.</li>
+          <li><b>Shows a full-screen pause</b> over other apps while a pause is running.</li>
+        </ul>
+        <p class="sub" style="margin:0;font-size:15px;line-height:1.55"><b>Everything stays on your phone.</b> Pause doesn't collect, store or send what you browse or type. Nothing is shared with anyone. It ignores messages, passwords and everything else on screen.</p>
+        <p class="small" style="margin:0">You can switch this off any time in Settings › Accessibility › Pause. Details are in the <a href="#" data-act="link" data-url="https://maciastevin.github.io/Pause_Urge_Gate/privacy.html">privacy policy</a>.</p>
+      </section>
+      <div class="end-actions">
+        <button class="btn primary lg block" data-act="a11yagree">I agree, open Accessibility settings</button>
+        <button class="btn ghost lg block" data-act="home">Not now</button>
+      </div>
+    </div>`;
+  }
+
   function renderWelcome() {
     view = "welcome";
     entered("welcome");
@@ -1153,8 +1294,8 @@
     }
     function draw() {
       const fin = breaths >= GOAL;
-      el.innerHTML = `${topbar()}
-        <div class="orb-stage"><div class="glass orb-ring"><div class="orb"><span class="js-phase">${phases[i][0]}</span></div></div></div>
+      el.innerHTML = `${topbar()}<h1 class="sr-only">Breathe</h1>
+        <div class="orb-stage"><div class="glass orb-ring"><div class="orb"><span class="js-phase" aria-live="polite">${phases[i][0]}</span></div></div></div>
         <div class="phases">${phases.map((p, k) => `<span class="${k === i ? "on" : "glass"}">${p[1]}</span>`).join("")}</div>
         <div class="glass card js-card" style="display:flex;flex-direction:column;gap:10px;align-items:center">
           <p style="margin:0;text-align:center;font-size:15px;line-height:1.5" class="sub js-msg">${fin ? "Six slow breaths. Notice your shoulders?" : "Follow the orb. Each breath takes the edge off a little more."}</p>
@@ -1531,7 +1672,15 @@
         if (isApp(hit) && Platform.openApp) return Platform.openApp(hit.slice(4));
         return Platform.continueTo(b.getAttribute("data-target"));
       }
-      case "protect": return Platform.openProtection();
+      case "protect":
+        // Google Play requires a clear disclosure and an explicit yes before the Accessibility step.
+        if (Platform.kind === "android" && !state.flags.a11yConsent) return renderDisclosure();
+        return Platform.openProtection();
+      case "a11yagree":
+        state.flags.a11yConsent = Date.now();
+        await persist();
+        renderHome();
+        return Platform.openProtection();
       case "rate": {
         const which = b.getAttribute("data-w");
         C.rateUrge(state, which, Number(b.getAttribute("data-v")));
@@ -1555,6 +1704,9 @@
         return;
       }
       case "support": return renderSupport();
+      case "unlock": return renderUnlock();
+      case "buyplay": return Platform.purchase ? Platform.purchase() : Platform.emergency(PLAY_URL);
+      case "restore": return Platform.restorePurchases && Platform.restorePurchases();
       case "welcomed": {
         state.flags.welcomed = true;
         await persist();
@@ -1691,6 +1843,26 @@
       }
       return renderHome();
     }
+    const fl = e.target.closest('[data-form="license"]');
+    if (fl) {
+      e.preventDefault();
+      const key = fl.key.value.trim();
+      const msg = fl.querySelector(".js-lic-msg");
+      if (!key || !Platform.activateLicense) return;
+      msg.textContent = "Checking your key…";
+      const r = await Platform.activateLicense(key);
+      if (r && r.ok && LS_PRODUCT_ID && r.productId && Number(r.productId) !== LS_PRODUCT_ID) {
+        msg.textContent = "That key is for a different product.";
+        return;
+      }
+      if (r && r.ok) {
+        C.unlock(state, "key", key, r.instance);
+        await persist();
+        return renderUnlock();
+      }
+      msg.textContent = (r && r.error) || "That key didn't work.";
+      return;
+    }
     const fp = e.target.closest('[data-form="plan"]');
     if (fp) {
       e.preventDefault();
@@ -1758,6 +1930,17 @@
     isLocked: () => view === "pause" && remaining() > 0,
     trigger: (target, hit) => beginPause(target, hit),
     refresh: () => { if (view === "home") renderHome(); },
+    // Called by the Android app when Google Play confirms (or restores) the purchase.
+    licensed: async (source) => {
+      if (!state) return;
+      C.unlock(state, source || "play", "", "");
+      await persist();
+      if (view === "home") renderHome();
+      else if (view === "unlock") renderUnlock();
+    },
+    // Called by the Mac app with the Lemon Squeezy answer for a license key.
+    licenseResult: (r) => { if (window.__pauseLicense) { window.__pauseLicense(r); window.__pauseLicense = null; } },
+    purchaseMessage: (text) => { const m = document.querySelector(".caption"); if (view === "unlock" && m) m.textContent = text; },
   };
 
   boot();

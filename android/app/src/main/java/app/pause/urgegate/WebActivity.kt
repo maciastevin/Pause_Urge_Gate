@@ -149,7 +149,20 @@ abstract class WebActivity : ComponentActivity() {
         }
 
         web.addJavascriptInterface(Bridge(), "PauseNative")
-        setContentView(web)
+        // Android 15+ draws apps edge to edge: keep the page clear of the status bar,
+        // navigation bar, camera cutout and keyboard.
+        val root = android.widget.FrameLayout(this)
+        root.setBackgroundColor(androidx.core.content.ContextCompat.getColor(this, R.color.bg))
+        root.addView(web, android.widget.FrameLayout.LayoutParams(-1, -1))
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+            val t = androidx.core.view.WindowInsetsCompat.Type.systemBars() or
+                androidx.core.view.WindowInsetsCompat.Type.displayCutout() or
+                androidx.core.view.WindowInsetsCompat.Type.ime()
+            val b = insets.getInsets(t)
+            v.setPadding(b.left, b.top, b.right, b.bottom)
+            androidx.core.view.WindowInsetsCompat.CONSUMED
+        }
+        setContentView(root)
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -166,6 +179,15 @@ abstract class WebActivity : ComponentActivity() {
 
     open fun closeFromWeb() {
         finish()
+    }
+
+    /** Google Play purchase for the $5 unlock. Restored quietly on every launch. */
+    val billing: PauseBilling by lazy {
+        PauseBilling(
+            this,
+            onOwned = { runOnUiThread { js("window.PauseApp && window.PauseApp.licensed('play')") } },
+            onMessage = { m -> runOnUiThread { js("window.PauseApp && window.PauseApp.purchaseMessage(" + org.json.JSONObject.quote(m) + ")") } },
+        )
     }
 
     override fun onDestroy() {
@@ -391,6 +413,21 @@ abstract class WebActivity : ComponentActivity() {
                     openExternal("tel:" + phone)
                 }
             }
+        }
+
+        @JavascriptInterface
+        fun purchase() {
+            runOnUiThread { billing.buy() }
+        }
+
+        @JavascriptInterface
+        fun restoreQuiet() {
+            runOnUiThread { billing.restore(quiet = true) }
+        }
+
+        @JavascriptInterface
+        fun restorePurchases() {
+            runOnUiThread { billing.restore(quiet = false) }
         }
 
         @JavascriptInterface

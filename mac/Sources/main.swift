@@ -489,7 +489,7 @@ final class GateSchemeHandler: NSObject, WKURLSchemeHandler {
             task.didFailWithError(NSError(domain: NSURLErrorDomain, code: NSURLErrorFileDoesNotExist))
             return
         }
-        let types = ["html": "text/html", "js": "text/javascript", "css": "text/css", "svg": "image/svg+xml", "png": "image/png", "json": "application/json"]
+        let types = ["html": "text/html", "js": "text/javascript", "css": "text/css", "svg": "image/svg+xml", "png": "image/png", "json": "application/json", "woff2": "font/woff2", "txt": "text/plain"]
         let mime = types[file.pathExtension.lowercased()] ?? "application/octet-stream"
         let headers = ["Content-Type": mime + "; charset=utf-8", "Content-Length": String(data.count), "Cache-Control": "no-cache"]
         if let resp = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: headers) {
@@ -764,6 +764,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         """
     }
 
+    /// Activates a Lemon Squeezy license key (one key covers the Mac app and the browser extension).
+    func activateLicense(_ key: String, in web: WKWebView?) {
+        var req = URLRequest(url: URL(string: "https://api.lemonsqueezy.com/v1/licenses/activate")!)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+        req.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        var form = URLComponents()
+        form.queryItems = [URLQueryItem(name: "license_key", value: key.trimmingCharacters(in: .whitespacesAndNewlines)),
+                           URLQueryItem(name: "instance_name", value: "Mac · " + (Host.current().localizedName ?? "Mac"))]
+        req.httpBody = form.percentEncodedQuery?.data(using: .utf8)
+        req.timeoutInterval = 20
+        URLSession.shared.dataTask(with: req) { data, _, err in
+            var result: [String: Any] = ["ok": false, "error": "Couldn't reach the license server. Check your connection and try again."]
+            if err == nil, let data = data, let j = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                if (j["activated"] as? Bool) == true {
+                    let inst = (j["instance"] as? [String: Any])?["id"] as? String ?? ""
+                    result = ["ok": true, "instance": inst, "productId": ((j["meta"] as? [String: Any])?["product_id"] as? Int) ?? 0]
+                } else {
+                    result = ["ok": false, "error": (j["error"] as? String) ?? "That key didn't work."]
+                }
+            }
+            let json = (try? JSONSerialization.data(withJSONObject: result)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+            DispatchQueue.main.async {
+                web?.evaluateJavaScript("window.PauseApp && window.PauseApp.licenseResult(\(json))", completionHandler: nil)
+            }
+        }.resume()
+    }
+
     func installDnsProfile() {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("Pause-Family-DNS.mobileconfig")
         do {
@@ -807,6 +835,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             installDnsProfile: function () { post({ op: 'dnsprofile' }); },
             sendText: function (phone, body) { post({ op: 'openUrl', url: 'sms:' + phone + '&body=' + encodeURIComponent(body) }); },
             quit: function () { post({ op: 'quit' }); },
+            activateLicense: function (key) { post({ op: 'license', key: key }); },
             load: function () { return this._state; },
             save: function (j) { this._state = j; post({ op: 'save', json: j }); },
             platform: function () { return 'mac'; },
@@ -917,7 +946,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         }
         homeWindow?.orderOut(nil)
         bringOverlayFront()
-        Log.write("Pause shown for \(hit.isEmpty ? "?" : hit)")
+        Log.write("Pause shown (\(hit.hasPrefix("builtin:") ? "built-in" : hit == "Practice run" ? "practice" : "watch list"))")  // never log what was visited
     }
 
     func bringOverlayFront() {
@@ -1056,6 +1085,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             }
         case "dnsprofile":
             installDnsProfile()
+        case "license":
+            if let key = body["key"] as? String { activateLicense(key, in: message.webView) }
         case "quit":
             if !fromOverlay {
                 Log.write("Quit after the settings-lock wait")

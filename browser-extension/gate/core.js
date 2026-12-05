@@ -59,6 +59,7 @@
       slips: [],
       flags: {},
       createdAt: Date.now(),
+      license: cleanLicense(null),
     };
   }
 
@@ -80,7 +81,49 @@
       flags: s.flags && typeof s.flags === "object" ? s.flags : {},
       createdAt: Number(s.createdAt) || firstSeen(s) || Date.now(),
       lastPauseId: s.lastPauseId || null,
+      // The trial starts the first time this version runs, even for people who used an earlier build.
+      license: cleanLicense(s.license),
     };
+  }
+
+  /* ------------------------------ trial & unlock ------------------------------ */
+  const TRIAL_DAYS = 21;
+  const PRICE = "$5";
+
+  function cleanLicense(l) {
+    l = l && typeof l === "object" ? l : {};
+    return {
+      trialStart: Number(l.trialStart) || Date.now(),
+      unlocked: !!l.unlocked,
+      source: String(l.source || ""),
+      key: String(l.key || ""),
+      instance: String(l.instance || ""),
+      checkedAt: Number(l.checkedAt) || 0,
+    };
+  }
+
+  /** Where this person stands: paid, in the 21-day trial, or past it. */
+  function access(state, now) {
+    now = now || Date.now();
+    const L = state.license;
+    if (L.unlocked) return { paid: true, trial: false, locked: false, daysLeft: 0 };
+    const end = L.trialStart + TRIAL_DAYS * 24 * 60 * 60 * 1000;
+    const daysLeft = Math.max(0, Math.ceil((end - now) / (24 * 60 * 60 * 1000)));
+    return { paid: false, trial: daysLeft > 0, locked: daysLeft <= 0, daysLeft: daysLeft, endsAt: end };
+  }
+
+  // After the trial, protection, Breathe, Emergency Exit, support, slips and the settings lock stay free.
+  const PREMIUM = ["affirmation", "challenge", "cats", "plans", "stats"];
+  function isLocked(state, feature, now) {
+    return PREMIUM.indexOf(feature) >= 0 && access(state, now).locked;
+  }
+
+  function unlock(state, source, key, instance) {
+    state.license.unlocked = true;
+    state.license.source = String(source || "");
+    state.license.key = String(key || "");
+    state.license.instance = String(instance || "");
+    state.license.checkedAt = Date.now();
   }
 
   function firstSeen(s) {
@@ -628,5 +671,6 @@
     startPause, finishPause, grantPass, hasPass, stats, safeUrl,
     loadBuiltin, builtinLoaded, builtinCounts, builtinSite, builtinText, builtinUrl, isBuiltinHit, isSearchHit, tokens, searchHitKey,
     safeSearchUrl, inHighRisk, check, checkText, rateUrge, logSlip,
+    TRIAL_DAYS, PRICE, access, isLocked, unlock,
   };
 })(typeof globalThis !== "undefined" ? globalThis : this);

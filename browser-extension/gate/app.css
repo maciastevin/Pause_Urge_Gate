@@ -1,3 +1,10 @@
+/* Sora is bundled (SIL OFL, fonts/OFL.txt) so Pause never calls out to a font server. */
+@font-face { font-family: "Sora"; font-style: normal; font-weight: 400; font-display: swap; src: url("fonts/sora-400.woff2") format("woff2"); }
+@font-face { font-family: "Sora"; font-style: normal; font-weight: 500; font-display: swap; src: url("fonts/sora-500.woff2") format("woff2"); }
+@font-face { font-family: "Sora"; font-style: normal; font-weight: 600; font-display: swap; src: url("fonts/sora-600.woff2") format("woff2"); }
+@font-face { font-family: "Sora"; font-style: normal; font-weight: 700; font-display: swap; src: url("fonts/sora-700.woff2") format("woff2"); }
+@font-face { font-family: "Sora"; font-style: normal; font-weight: 800; font-display: swap; src: url("fonts/sora-800.woff2") format("woff2"); }
+
 /* Pause — shared UI styles.
  * Brand: "Pause — Brand & App Design" canvas. Palette "Dusk", type Sora,
  * soft frosted glass over a lavender-peach-mint wash. */
@@ -380,3 +387,9 @@ input[type="range"].slider::-moz-range-thumb { width: 16px; height: 16px; border
 }
 .tabbar .tab span { font-size: 20px; line-height: 1; }
 .tabbar .tab.on { background: var(--tile-strong); color: var(--link); }
+
+/* ---------- trial / unlock ---------- */
+.way.is-locked { opacity: 0.78; }
+.way.is-locked .em { filter: grayscale(0.2); }
+button.chip-note { font: inherit; font-size: 14px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

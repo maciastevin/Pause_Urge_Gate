@@ -5,6 +5,7 @@
     android:accessibilityFlags="flagReportViewIds|flagRetrieveInteractiveWindows"
     android:canRetrieveWindowContent="true"
     android:canPerformGestures="false"
+    android:isAccessibilityTool="false"
     android:description="@string/a11y_description"
     android:notificationTimeout="250"
     android:settingsActivity="app.pause.urgegate.MainActivity" />

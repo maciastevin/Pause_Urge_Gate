@@ -1,12 +1,15 @@
 # Pause — status and next steps
 
-_Last updated: 2026-12-02 — **Pause 2.2.1** (build 20): four-lens audit fixes, phone tabs, high-risk hours in setup. 2.2 closed the bypass gaps from the recovery audit._
+_Last updated: 2026-12-03 — **Pause 2.3.0** on branch `ship-ready`: $5 unlock with a 21-day trial, Android API 36, Play disclosure + upload-key signing, privacy/support site. **Launch steps: see SHIPPING.md.**_
+
+Ship-readiness audit (2.3): https://claude.ai/artifact/E1zUqX1NseQ2YtmfYp8vaA
 
 Four-lens audit (what 2.2.1 fixed, what's still open): https://claude.ai/artifact/HTQ3Xu9phwTavuz7RHaYDt
 
 Recovery & bypass audit: https://claude.ai/artifact/PY4Y3APytehpC8fbCiWMy5
 
-**Launch target: Mon 12/28/2026.** Day-by-day dev & test schedule: https://claude.ai/artifact/99rmjPVxGg81v9YgXJ5Ayr
+**Launch plan (12/3):** soft launch **Mon 12/28/2026** (Mac + Chrome via Lemon Squeezy, Android APK direct); public launch on Google Play + Chrome Web Store **~Jan 12–19, 2027**; iPhone/iPad Feb–Mar. Schedule and closed-test steps in SHIPPING.md.
+**Original launch target: Mon 12/28/2026.** Day-by-day dev & test schedule: https://claude.ai/artifact/99rmjPVxGg81v9YgXJ5Ayr
 Critical path: Google Play closed test (12 testers × 14 continuous days, required for new personal accounts) must start by 12/1; Apple Family Controls (Distribution) request should go in this week (approval takes days to a month+). Launch fallbacks: Windows = browser extension (Chrome/Edge); iOS = Safari Web Extension if Screen Time approval is late; Android = direct APK if Play isn't approved.
 
 ## Brand & UI ("Liquid glass")
